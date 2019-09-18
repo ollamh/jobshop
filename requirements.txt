@@ -1,0 +1,3 @@
+ipython==7.8.0
+ortools==7.3.7083
+pudb==2019.1
