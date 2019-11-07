@@ -22,6 +22,9 @@ class Solution:
     def keys(self):
         return self._internal.keys()
 
+    def __str__(self):
+        return self._internal.__str__()
+
     def __getitem__(self, item):
         return self._internal.__getitem__(item)
 
@@ -81,6 +84,8 @@ class FlexibleJobShop:
         self.alternative_machines.update(**self._capacity)
         # Global storage of variables.
         self.intervals_per_resources = collections.defaultdict(list)
+        # Set resources demand counters
+        self.machine_demands = collections.defaultdict(list)
         self.starts = {}  # indexed by (job_id, task_id).
         self.presences = {}  # indexed by (job_id, task_id, alt_id).
         self.job_ends = []
@@ -142,6 +147,7 @@ class FlexibleJobShop:
                         l_interval = self._model.NewOptionalIntervalVar(
                             l_start, l_duration, l_end, l_presence,
                             'interval' + alt_suffix)
+                        l_machine = task[alt_id][1]
                         l_presences.append(l_presence)
 
                         # Link the master variables with the local ones.
@@ -154,14 +160,19 @@ class FlexibleJobShop:
 
                         # Store the presences for the solution.
                         self.presences[(job_id, task_id, alt_id)] = l_presence
+                        # Count machine demands
+                        self.machine_demands[l_machine].append(1)
 
                     # Select exactly one presence variable.
                     self._model.Add(sum(l_presences) == 1)
                 else:
+                    l_machine = task[0][1]
                     # Set interval machine id here
                     self.intervals_per_resources[task[0][1]].append(interval)
                     # Set machine presence for the task
                     self.presences[(job_id, task_id, 0)] = self._model.NewConstant(1)
+                    # Count machine demands
+                    self.machine_demands[l_machine].append(1)
 
             self.job_ends.append(previous_end)
 
@@ -169,7 +180,8 @@ class FlexibleJobShop:
             for machine_id in self.machines:
                 intervals = self.intervals_per_resources[machine_id]
                 if len(intervals) > self.alternative_machines[machine_id]:
-                    self._model.AddNoOverlap(intervals)
+                    machine_demands = self.machine_demands[machine_id]
+                    self._model.AddCumulative(intervals, machine_demands, self.alternative_machines[machine_id])
 
     def _set_objective(self):
         # Makespan objective

@@ -13,10 +13,12 @@ class Plotter:
     def plot(self):
         colors = 'rgbwmc'
         jobs = self.solution.keys()
+        y_tickslabels = []
         y_pos = np.arange(len(jobs))
         x_max = 0
 
         for i, job in enumerate(jobs):
+            y_tickslabels.append(job)
             solution = self.solution[job]
             y = y_pos[i]
             for cur in solution:
@@ -40,5 +42,8 @@ class Plotter:
 
         self.ax.set_xlabel('Time')
         self.ax.set_ylabel('Jobs')
+
+        self.ax.set_yticks([float(n) + 0.5 for n in y_pos])
+        self.ax.set_yticklabels(y_tickslabels)
 
         self.plt.show()
