@@ -7,6 +7,9 @@ from sortedcontainers import SortedList
 from common.printer import SolutionPrinter
 from common.plotter import Plotter
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
 
@@ -62,15 +65,17 @@ class FlexibleJobShop:
         }
     """
 
-    def __init__(self, jobs: Dict, capacity: Dict, horizon=None) -> None:
+    def __init__(self, jobs: Dict, capacity: Dict, resource_breaks: Dict = None, horizon=None) -> None:
         """
         :param jobs: Dict of jobs to plan, each containing list of tasks in the production order
         :param capacity: Dict containing number of alternatives for each machine
+        :param resource_breaks: Dict containing resources availability information
         :param horizon: The planning depth (usually is calculated based on the maximum of all tasks)
         """
         self._solution = None
         self._jobs = jobs
         self._capacity = capacity
+        self._resource_breaks = resource_breaks or {}
         self._horizon = horizon
         if not self._horizon:
             self._horizon = self._calculate_horizon()
@@ -179,6 +184,9 @@ class FlexibleJobShop:
             # Create machines constraints.
             for machine_id in self.machines:
                 intervals = self.intervals_per_resources[machine_id]
+                for break_interval in self._resource_breaks.get(machine_id) or []:
+                    intervals.append(self._model.NewIntervalVar(
+                        break_interval[0], break_interval[1] - break_interval[0], break_interval[1], 'XXX'))
                 if len(intervals) > self.alternative_machines[machine_id]:
                     machine_demands = self.machine_demands[machine_id]
                     self._model.AddCumulative(intervals, machine_demands, self.alternative_machines[machine_id])
@@ -229,3 +237,5 @@ class FlexibleJobShop:
         if self._solution:
             plotter = Plotter(self._solution)
             plotter.plot()
+        else:
+            logger.info(f"No solution found")

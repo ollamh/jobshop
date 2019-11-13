@@ -5,7 +5,7 @@
 3. The job has start, end and interval
 4. The job can be dependent on the other job end times (start not before than or start right after than)
 5. Resource can have time for warm-up and downtime after the job
-6. The resource can have timetable ( + extra work slots, + extra stops)
+6. The resource can have timetable ( + extra work slots, + extra stops)  https://groups.google.com/forum/#!msg/or-tools-discuss/DA_4Pniwhn8/BH2vO5K1BgAJ
 7. The minimum job interval is 10 minutes (?)
 8. The job planning horizon is not fixed
 9. The job has a priority
