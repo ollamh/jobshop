@@ -8,7 +8,9 @@
 6. The resource can have timetable ( + extra work slots, + extra stops)
 7. The minimum job interval is 10 minutes (?)
 8. The job planning horizon is not fixed
-
+9. The job has a priority
+10. The task has a cost
+11. The capacity is variable with time (try playing with times of task per resource)
 """
 # Times in tenth of hour (6 = 1 hour)
 JOBS = {
