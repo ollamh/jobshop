@@ -30,7 +30,7 @@ def flexible_jobshop():
     #       [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
     #] # yapf:disable
     jobs = [[(0, 12), (0, 13)]]
-    ranges = [(0, 11), (14, 19), (22, 30)]  # machine availability schedule
+    ranges = [(0, 11), (15, 30)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
     previous_range = 0
@@ -95,13 +95,12 @@ def flexible_jobshop():
                             else:
                                 remaining = remaining - (ranges[j][1] - ranges[j][0])
             print(duration_buckets)
-            import pudb;pudb.set_trace()
             max_duration = duration_time
 
             all_interval_var = []
-            for counter, values in duration_buckets.items():
-                if counter > max_duration:
-                    max_duration = counter
+            for l_duration, values in duration_buckets.items():
+                if l_duration > max_duration:
+                    max_duration = l_duration
 
             # Create main interval for the task.
             suffix_name = '_j%i_t%i' % (job_id, task_id)
@@ -117,6 +116,7 @@ def flexible_jobshop():
             starts[(job_id, task_id)] = start
 
             # Add precedence with previous task in the same job.
+            # TODO: previous end is always 0..horizon, we have to define it probably as start + duration???
             if previous_end:
                 model.Add(start >= previous_end)
             previous_end = end
@@ -126,13 +126,17 @@ def flexible_jobshop():
             if len(duration_buckets.items()) > 1:
                 import pudb;pudb.set_trace()
                 l_presences = []
-                for i, (counter, values) in enumerate(duration_buckets.items()):
-                    alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, counter)
+                # l_duration = alternative task duration
+                # values = domain for start times
+                # i = enumerate counter of all alternatives
+                for i, (l_duration, values) in enumerate(duration_buckets.items()):
+                    alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
+                    hours = cp_model.Domain.FromValues(values)
                     l_presence = model.NewBoolVar('presence' + alt_suffix)
                     #l_start = model.NewIntVar(0, horizon, 'start' + alt_suffix)
                     l_start = model.NewIntVarFromDomain(
-                       cp_model.Domain.FromIntervals(ranges), 'start' + alt_suffix)
-                    l_duration = counter
+                       hours, 'start' + alt_suffix)
+                    l_duration = l_duration
                     l_end = model.NewIntVar(0, horizon, 'end' + alt_suffix)
                     l_interval = model.NewIntervalVar(
                        l_start, l_duration, l_end,
@@ -140,18 +144,18 @@ def flexible_jobshop():
                     #l_presences.append(l_presence)
 
                     bool_var = model.NewBoolVar('d' + alt_suffix)
-                    hours = cp_model.Domain.FromValues(values)
-                    # TODO: see if we apply not to start but to l_start
+                    # TODO: see if we apply not to start but to l_start?? It seems that we have to apply
+                    # the constraint for start times to the original start times domain, not to the local
+                    # start times which are already respecting those time constraints
                     model.AddLinearExpressionInDomain(start, hours).OnlyEnforceIf(bool_var)
-                    model.Add(duration == counter).OnlyEnforceIf(bool_var)
-                    # TODO: ???
-                    model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
-                    all_bool_vars.append(bool_var)
-
                     # Link the master variables with the local ones.
+                    model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
                     model.Add(start == l_start).OnlyEnforceIf(bool_var)
-                    # model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
-                    #model.Add(end == l_end).OnlyEnforceIf(l_presence)
+                    # model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                    # TODO: Check whether we have to apply end constraint to global end and not to local end
+                    # looks like we have to
+                    model.Add(end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                    all_bool_vars.append(bool_var)
 
                     # Add the local interval to the right machine.
                     intervals_per_resources[machine, task_id].append(l_interval)
