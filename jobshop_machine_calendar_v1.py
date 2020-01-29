@@ -1,0 +1,237 @@
+from __future__ import print_function
+
+import collections
+from ortools.sat.python import cp_model
+
+TaskType = collections.namedtuple('TaskType', 'start end interval')
+# Named tuple to manipulate solution information.
+AssignedTaskType = collections.namedtuple('AssignedTaskType', 'start job index duration')
+
+
+class SolutionPrinter(cp_model.CpSolverSolutionCallback):
+    """Print intermediate solutions."""
+
+    def __init__(self):
+        cp_model.CpSolverSolutionCallback.__init__(self)
+        self.__solution_count = 0
+
+    def on_solution_callback(self):
+        """Called at each new solution."""
+        print('Solution %i, time = %f s, objective = %i' %
+              (self.__solution_count, self.WallTime(), self.ObjectiveValue()))
+        self.__solution_count += 1
+
+
+def flexible_jobshop():
+    """Solve a small flexible jobshop problem."""
+    # Data part.
+    #jobs = [[[(3, 0), (1, 1), (5, 2)], [(2, 0), (4, 1), (6, 2)], [(2, 0), (3, 1), (1, 2)]],
+    #        [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
+    #       [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
+    #] # yapf:disable
+    jobs = [[(0, 12), (0, 13)]]
+    ranges = [(0, 11), (14, 19), (22, 30)]  # machine availability schedule
+    spacing_range = {}
+    non_pacing_range = {}
+    previous_range = 0
+    range_count = 0
+    num_jobs = len(jobs)
+    all_jobs = range(num_jobs)
+
+    num_machines = 1
+    all_machines = range(num_machines)
+
+    # Model the flexible jobshop problem.
+    model = cp_model.CpModel()
+
+    horizon = 0
+    for job_id, job in enumerate(ranges):
+        horizon = job[1]
+
+    print('Horizon = %i' % horizon)
+
+    # Global storage of variables.
+    intervals_per_resources = collections.defaultdict(list)
+    starts = {}  # indexed by (job_id, task_id).
+    presences = {}  # indexed by (job_id, task_id, alt_id).
+    job_ends = []
+
+    # Scan the jobs and create the relevant variables and intervals.
+    for job_id, job in enumerate(jobs):
+        previous_end = None
+        for task_id, task in enumerate(job):
+
+            #task = job[task_id]
+            machine = task[0]
+            duration_time = task[1]
+            #num_alternatives = len(task)
+            # pre-calculate start and corresponding duration w.r.t machine availability
+            for range_id, rang in enumerate(ranges):
+                spacing_range[range_id] = rang[1] - rang[0]
+                range_count = range_id
+                if range_id == 0:
+                    previous_range = rang[1]
+                    non_pacing_range[0] = 0
+                else:
+                    non_pacing_range[range_id] = rang[0] - previous_range
+                    previous_range = rang[1]
+            non_pacing_range[range_id + 1] = 0
+
+            duration_buckets = collections.defaultdict(list)
+            for range_id, rang in enumerate(ranges):
+                for i in range(rang[0], rang[1]):
+                    sum_pacing = 0
+                    if (i + duration_time) <= rang[1]:
+                        duration_buckets[duration_time].append(i)
+                        sum_pacing = 0
+                    else:
+                        remaining = duration_time - (rang[1] - i)
+                        for j in range((range_id + 1), range_count + 1):
+                            if remaining <= ranges[j][1] - ranges[j][0]:
+                                for z in range(range_id, j):
+                                    sum_pacing = sum_pacing + non_pacing_range[z + 1]
+                                duration_buckets[duration_time + sum_pacing].append(i)
+                                break
+                            else:
+                                remaining = remaining - (ranges[j][1] - ranges[j][0])
+            print(duration_buckets)
+            import pudb;pudb.set_trace()
+            max_duration = duration_time
+
+            all_interval_var = []
+            for counter, values in duration_buckets.items():
+                if counter > max_duration:
+                    max_duration = counter
+
+            # Create main interval for the task.
+            suffix_name = '_j%i_t%i' % (job_id, task_id)
+            start = model.NewIntVarFromDomain(
+                       cp_model.Domain.FromIntervals(ranges), 'start' + suffix_name)
+            duration = model.NewIntVar(duration_time, max_duration,
+                                       'duration' + suffix_name)
+            end = model.NewIntVar(0, horizon, 'end' + suffix_name)
+            interval = model.NewIntervalVar(start, duration, end,
+                                            'interval' + suffix_name)
+
+            # Store the start for the solution.
+            starts[(job_id, task_id)] = start
+
+            # Add precedence with previous task in the same job.
+            if previous_end:
+                model.Add(start >= previous_end)
+            previous_end = end
+
+            # Create alternative intervals.
+            all_bool_vars = []
+            if len(duration_buckets.items()) > 1:
+                import pudb;pudb.set_trace()
+                l_presences = []
+                for i, (counter, values) in enumerate(duration_buckets.items()):
+                    alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, counter)
+                    l_presence = model.NewBoolVar('presence' + alt_suffix)
+                    #l_start = model.NewIntVar(0, horizon, 'start' + alt_suffix)
+                    l_start = model.NewIntVarFromDomain(
+                       cp_model.Domain.FromIntervals(ranges), 'start' + alt_suffix)
+                    l_duration = counter
+                    l_end = model.NewIntVar(0, horizon, 'end' + alt_suffix)
+                    l_interval = model.NewIntervalVar(
+                       l_start, l_duration, l_end,
+                       'interval' + alt_suffix)
+                    #l_presences.append(l_presence)
+
+                    bool_var = model.NewBoolVar('d' + alt_suffix)
+                    hours = cp_model.Domain.FromValues(values)
+                    # TODO: see if we apply not to start but to l_start
+                    model.AddLinearExpressionInDomain(start, hours).OnlyEnforceIf(bool_var)
+                    model.Add(duration == counter).OnlyEnforceIf(bool_var)
+                    # TODO: ???
+                    model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                    all_bool_vars.append(bool_var)
+
+                    # Link the master variables with the local ones.
+                    model.Add(start == l_start).OnlyEnforceIf(bool_var)
+                    # model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
+                    #model.Add(end == l_end).OnlyEnforceIf(l_presence)
+
+                    # Add the local interval to the right machine.
+                    intervals_per_resources[machine, task_id].append(l_interval)
+
+                    # Store the presences for the solution.
+                    presences[(job_id, task_id, i)] = l_presence
+
+                # Select exactly one presence variable.
+                #model.Add(sum(l_presences) == 1)
+                model.Add(sum(all_bool_vars) == 1)
+            else:
+                intervals_per_resources[task[0][1]].append(interval)
+                presences[(job_id, task_id, 0)] = model.NewConstant(1)
+
+        job_ends.append(previous_end)
+
+    # Create machines constraints.
+    for job_id in all_jobs:
+
+        num_tasks = len(job)
+
+        for task_id in range(num_tasks):
+            for machine_id in all_machines:
+                intervals = intervals_per_resources[machine_id, task_id]
+                if len(intervals) > 1:
+                    model.AddNoOverlap(intervals)
+
+    # Makespan objective
+    makespan = model.NewIntVar(0, horizon, 'makespan')
+    model.AddMaxEquality(makespan, job_ends)
+    model.Minimize(makespan)
+
+    import pudb;pudb.set_trace()
+    # Solve model.
+    solver = cp_model.CpSolver()
+    solver.parameters.search_branching = cp_model.FIXED_SEARCH
+    solution_printer = SolutionPrinter()
+    status = solver.SolveWithSolutionCallback(model, solution_printer)
+
+    if status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
+        print(f'{solver.ResponseStats()}')
+        return
+
+    # assigned_jobs = collections.defaultdict(list)
+    # for job_id, job in enumerate(all_jobs):
+    #     for task_id, task in enumerate(job):
+    #         machine = task[0]
+    #         assigned_jobs[machine].append(
+    #             AssignedTaskType(
+    #                 start=solver.Value(all_tasks[job_id, task_id].start),
+    #                 job=job_id,
+    #                 index=task_id,
+    #                 duration=task[1]))
+
+    # Print final solution.
+    for job_id in all_jobs:
+        print('Job %i:' % job_id)
+        import pudb;pudb.set_trace()
+        for task_id in range(len(jobs[job_id])):
+            start_value = solver.Value(starts[(job_id, task_id)])
+            machine = -1
+            duration = -1
+            selected = -1
+
+            for alt_id in range(len(jobs[job_id][task_id])):
+                if solver.Value(presences[(job_id, task_id, alt_id)]) is not None:
+                    import pudb;pudb.set_trace()
+                    duration = jobs[job_id][task_id][alt_id][0]
+                    machine = jobs[job_id][task_id][alt_id][1]
+                    selected = alt_id
+            print(
+                '  task_%i_%i starts at %i (alt %i, machine %i, duration %i)' %
+                (job_id, task_id, start_value, selected, machine, duration))
+
+    print('Solve status: %s' % solver.StatusName(status))
+    print('Optimal objective value: %i' % solver.ObjectiveValue())
+    print('Statistics')
+    print('  - conflicts : %i' % solver.NumConflicts())
+    print('  - branches  : %i' % solver.NumBranches())
+    print('  - wall time : %f s' % solver.WallTime())
+
+
+flexible_jobshop()
