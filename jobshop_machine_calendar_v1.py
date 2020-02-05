@@ -5,7 +5,7 @@ from ortools.sat.python import cp_model
 
 TaskType = collections.namedtuple('TaskType', 'start end interval')
 # Named tuple to manipulate solution information.
-AssignedTaskType = collections.namedtuple('AssignedTaskType', 'start job index duration')
+AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
 
 
 class SolutionPrinter(cp_model.CpSolverSolutionCallback):
@@ -22,15 +22,15 @@ class SolutionPrinter(cp_model.CpSolverSolutionCallback):
         self.__solution_count += 1
 
 
-def flexible_jobshop():
+def flexible_jobshop(jobs=None, ranges=None):
     """Solve a small flexible jobshop problem."""
     # Data part.
     #jobs = [[[(3, 0), (1, 1), (5, 2)], [(2, 0), (4, 1), (6, 2)], [(2, 0), (3, 1), (1, 2)]],
     #        [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
     #       [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
     #] # yapf:disable
-    jobs = [[(0, 12), (0, 13)]]
-    ranges = [(0, 11), (15, 30)]  # machine availability schedule
+    jobs = jobs or [[('GF', 12), ('GF', 13)]]
+    ranges = ranges or [(0, 11), (15, 30)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
     previous_range = 0
@@ -52,6 +52,8 @@ def flexible_jobshop():
 
     # Global storage of variables.
     intervals_per_resources = collections.defaultdict(list)
+    machine_presences = {}
+    durations = {}
     starts = {}  # indexed by (job_id, task_id).
     presences = {}  # indexed by (job_id, task_id, alt_id).
     job_ends = []
@@ -120,11 +122,9 @@ def flexible_jobshop():
             if previous_end:
                 model.Add(start >= previous_end)
             previous_end = end
-
             # Create alternative intervals.
             all_bool_vars = []
             if len(duration_buckets.items()) > 1:
-                import pudb;pudb.set_trace()
                 l_presences = []
                 # l_duration = alternative task duration
                 # values = domain for start times
@@ -158,17 +158,24 @@ def flexible_jobshop():
                     all_bool_vars.append(bool_var)
 
                     # Add the local interval to the right machine.
-                    intervals_per_resources[machine, task_id].append(l_interval)
+                    intervals_per_resources[machine, job_id, task_id, i].append(l_interval)
+                    machine_presences[job_id, task_id, i, bool_var] = machine
+                    durations[job_id, task_id, i, bool_var] = l_duration
 
                     # Store the presences for the solution.
-                    presences[(job_id, task_id, i)] = l_presence
+                    presences[(job_id, task_id, i)] = bool_var
 
                 # Select exactly one presence variable.
                 #model.Add(sum(l_presences) == 1)
                 model.Add(sum(all_bool_vars) == 1)
             else:
-                intervals_per_resources[task[0][1]].append(interval)
-                presences[(job_id, task_id, 0)] = model.NewConstant(1)
+                intervals_per_resources[(machine, job_id, task_id, 0)].append(interval)
+                presences[(job_id, task_id, 0)] = 1
+                # Last key part is always 1 because this is the only one alternative and it will be
+                # chosen by the solver (hopefully)
+                machine_presences[job_id, task_id, 0, 1] = machine
+                # We take default task duration from the jobs list
+                durations[job_id, task_id, 0, 1] = jobs[job_id][task_id][1]
 
         job_ends.append(previous_end)
 
@@ -179,16 +186,16 @@ def flexible_jobshop():
 
         for task_id in range(num_tasks):
             for machine_id in all_machines:
-                intervals = intervals_per_resources[machine_id, task_id]
-                if len(intervals) > 1:
-                    model.AddNoOverlap(intervals)
+                for _, _, alt_id in presences.keys():
+                    intervals = intervals_per_resources[machine_id, job_id, task_id, alt_id]
+                    if len(intervals) > 1:
+                        model.AddNoOverlap(intervals)
 
     # Makespan objective
     makespan = model.NewIntVar(0, horizon, 'makespan')
     model.AddMaxEquality(makespan, job_ends)
     model.Minimize(makespan)
 
-    import pudb;pudb.set_trace()
     # Solve model.
     solver = cp_model.CpSolver()
     solver.parameters.search_branching = cp_model.FIXED_SEARCH
@@ -211,24 +218,29 @@ def flexible_jobshop():
     #                 duration=task[1]))
 
     # Print final solution.
+    solution = {}
     for job_id in all_jobs:
         print('Job %i:' % job_id)
-        import pudb;pudb.set_trace()
         for task_id in range(len(jobs[job_id])):
             start_value = solver.Value(starts[(job_id, task_id)])
             machine = -1
             duration = -1
             selected = -1
 
-            for alt_id in range(len(jobs[job_id][task_id])):
-                if solver.Value(presences[(job_id, task_id, alt_id)]) is not None:
-                    import pudb;pudb.set_trace()
-                    duration = jobs[job_id][task_id][alt_id][0]
-                    machine = jobs[job_id][task_id][alt_id][1]
+            for _, _, alt_id in filter(lambda presence: (presence[0], presence[1]) == (job_id, task_id),
+                                       presences.keys()):
+                if solver.Value(presences[(job_id, task_id, alt_id)]):
+                    machine = machine_presences[(job_id, task_id, alt_id, presences[(job_id, task_id, alt_id)])]
+                    # TODO: check why intervals per resources is list
+                    # interval = intervals_per_resources[(machine, job_id, task_id, alt_id)][0]
+                    duration = durations[(job_id, task_id, alt_id, presences[(job_id, task_id, alt_id)])]
+                    end = start_value + duration
                     selected = alt_id
+                    solution[job_id, task_id] = AssignedTaskType(
+                        machine=machine, start=start_value, duration=duration, end=end)
             print(
-                '  task_%i_%i starts at %i (alt %i, machine %i, duration %i)' %
-                (job_id, task_id, start_value, selected, machine, duration))
+                '  task_%i_%i starts at %i ends at %i (alt %i, machine %s, duration %i)' %
+                (job_id, task_id, start_value, end, selected, machine, duration))
 
     print('Solve status: %s' % solver.StatusName(status))
     print('Optimal objective value: %i' % solver.ObjectiveValue())
@@ -237,5 +249,6 @@ def flexible_jobshop():
     print('  - branches  : %i' % solver.NumBranches())
     print('  - wall time : %f s' % solver.WallTime())
 
+    return solution
 
-flexible_jobshop()
+# flexible_jobshop()
