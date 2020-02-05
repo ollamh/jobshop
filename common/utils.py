@@ -34,7 +34,7 @@ def convert_date_to_period(start_date, date, tick=10):
     return result
 
 
-def get_breaks(schedules): ##TODO: cambiare con periods
+def get_breaks(schedules):
     """
     Gets schedules list in format {dayofweek(0-6): [tuple(working period start<int>, working period finish<int>)]}
     Returns breaks periods in the same format
@@ -107,4 +107,4 @@ def get_resource_schedule(start_date, department, schedules, days=7, tick=None, 
         else:
             if converted_period_end > 0:
                 results.append((0, converted_period_end))
-    return sorted(results, key=lambda x: x[0], reverse=True)
+    return sorted(results, key=lambda x: x[0])
