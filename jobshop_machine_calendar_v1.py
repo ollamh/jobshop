@@ -131,7 +131,6 @@ def flexible_jobshop(jobs=None, ranges=None):
                 for i, (l_duration, values) in enumerate(duration_buckets.items()):
                     alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
                     hours = cp_model.Domain.FromValues(values)
-                    # l_start = model.NewIntVar(0, horizon, 'start' + alt_suffix)
                     l_start = model.NewIntVarFromDomain(
                        hours, 'start' + alt_suffix)
                     l_duration = l_duration
