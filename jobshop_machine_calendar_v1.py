@@ -25,10 +25,11 @@ class SolutionPrinter(cp_model.CpSolverSolutionCallback):
 def flexible_jobshop(jobs=None, ranges=None):
     """Solve a small flexible jobshop problem."""
     # Data part.
-    #jobs = [[[(3, 0), (1, 1), (5, 2)], [(2, 0), (4, 1), (6, 2)], [(2, 0), (3, 1), (1, 2)]],
-    #        [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
-    #       [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
-    #] # yapf:disable
+    # jobs = [
+    #     [[(3, 0), (1, 1), (5, 2)], [(2, 0), (4, 1), (6, 2)], [(2, 0), (3, 1), (1, 2)]],
+    #     [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
+    #     [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
+    # ]  # yapf:disable
     jobs = jobs or [[('GF', 12), ('GF', 13)]]
     ranges = ranges or [(0, 11), (15, 30)]  # machine availability schedule
     spacing_range = {}
@@ -63,10 +64,10 @@ def flexible_jobshop(jobs=None, ranges=None):
         previous_end = None
         for task_id, task in enumerate(job):
 
-            #task = job[task_id]
+            # task = job[task_id]
             machine = task[0]
             duration_time = task[1]
-            #num_alternatives = len(task)
+            # num_alternatives = len(task)
             # pre-calculate start and corresponding duration w.r.t machine availability
             for range_id, rang in enumerate(ranges):
                 spacing_range[range_id] = rang[1] - rang[0]
@@ -99,7 +100,6 @@ def flexible_jobshop(jobs=None, ranges=None):
             print(duration_buckets)
             max_duration = duration_time
 
-            all_interval_var = []
             for l_duration, values in duration_buckets.items():
                 if l_duration > max_duration:
                     max_duration = l_duration
@@ -107,9 +107,9 @@ def flexible_jobshop(jobs=None, ranges=None):
             # Create main interval for the task.
             suffix_name = '_j%i_t%i' % (job_id, task_id)
             start = model.NewIntVarFromDomain(
-                       cp_model.Domain.FromIntervals(ranges), 'start' + suffix_name)
+                    cp_model.Domain.FromIntervals(ranges), 'start' + suffix_name)
             duration = model.NewIntVar(duration_time, max_duration,
-                                       'duration' + suffix_name)
+                                        'duration' + suffix_name)
             end = model.NewIntVar(0, horizon, 'end' + suffix_name)
             interval = model.NewIntervalVar(start, duration, end,
                                             'interval' + suffix_name)
@@ -125,15 +125,13 @@ def flexible_jobshop(jobs=None, ranges=None):
             # Create alternative intervals.
             all_bool_vars = []
             if len(duration_buckets.items()) > 1:
-                l_presences = []
                 # l_duration = alternative task duration
                 # values = domain for start times
                 # i = enumerate counter of all alternatives
                 for i, (l_duration, values) in enumerate(duration_buckets.items()):
                     alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
                     hours = cp_model.Domain.FromValues(values)
-                    l_presence = model.NewBoolVar('presence' + alt_suffix)
-                    #l_start = model.NewIntVar(0, horizon, 'start' + alt_suffix)
+                    # l_start = model.NewIntVar(0, horizon, 'start' + alt_suffix)
                     l_start = model.NewIntVarFromDomain(
                        hours, 'start' + alt_suffix)
                     l_duration = l_duration
@@ -141,7 +139,6 @@ def flexible_jobshop(jobs=None, ranges=None):
                     l_interval = model.NewIntervalVar(
                        l_start, l_duration, l_end,
                        'interval' + alt_suffix)
-                    #l_presences.append(l_presence)
 
                     bool_var = model.NewBoolVar('d' + alt_suffix)
                     # TODO: see if we apply not to start but to l_start?? It seems that we have to apply
@@ -166,7 +163,6 @@ def flexible_jobshop(jobs=None, ranges=None):
                     presences[(job_id, task_id, i)] = bool_var
 
                 # Select exactly one presence variable.
-                #model.Add(sum(l_presences) == 1)
                 model.Add(sum(all_bool_vars) == 1)
             else:
                 intervals_per_resources[(machine, job_id, task_id, 0)].append(interval)
