@@ -30,8 +30,9 @@ def flexible_jobshop(jobs=None, ranges=None):
     #     [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
     #     [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
     # ]  # yapf:disable
-    jobs = jobs or [[('GF', 12), ('GF', 13)]]
-    ranges = ranges or [(0, 11), (15, 30)]  # machine availability schedule
+    jobs = jobs or [[('GF', 12)], [('GF', 13)], [('GF', 14)], [('GF', 15)]]
+    capacity = {'GF': 2}
+    ranges = ranges or [(0, 70)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
     previous_range = 0
@@ -58,6 +59,7 @@ def flexible_jobshop(jobs=None, ranges=None):
     starts = {}  # indexed by (job_id, task_id).
     presences = {}  # indexed by (job_id, task_id, alt_id).
     job_ends = []
+    machine_demands = collections.defaultdict(list)
 
     # Scan the jobs and create the relevant variables and intervals.
     for job_id, job in enumerate(jobs):
@@ -154,17 +156,19 @@ def flexible_jobshop(jobs=None, ranges=None):
                     all_bool_vars.append(bool_var)
 
                     # Add the local interval to the right machine.
-                    intervals_per_resources[machine, job_id, task_id, i].append(l_interval)
+                    intervals_per_resources[machine].append(l_interval)
                     machine_presences[job_id, task_id, i, bool_var] = machine
                     durations[job_id, task_id, i, bool_var] = l_duration
 
                     # Store the presences for the solution.
                     presences[(job_id, task_id, i)] = bool_var
 
+                    machine_demands[machine].append(1)
+
                 # Select exactly one presence variable.
                 model.Add(sum(all_bool_vars) == 1)
             else:
-                intervals_per_resources[(machine, job_id, task_id, 0)].append(interval)
+                intervals_per_resources[machine].append(interval)
                 presences[(job_id, task_id, 0)] = 1
                 # Last key part is always 1 because this is the only one alternative and it will be
                 # chosen by the solver (hopefully)
@@ -172,19 +176,22 @@ def flexible_jobshop(jobs=None, ranges=None):
                 # We take default task duration from the jobs list
                 durations[job_id, task_id, 0, 1] = jobs[job_id][task_id][1]
 
+                machine_demands[machine].append(1)
+
         job_ends.append(previous_end)
 
     # Create machines constraints.
-    for job_id in all_jobs:
+    # for job_id in all_jobs:
 
-        num_tasks = len(job)
+    num_tasks = len(job)
 
-        for task_id in range(num_tasks):
-            for machine_id in all_machines:
-                for _, _, alt_id in presences.keys():
-                    intervals = intervals_per_resources[machine_id, job_id, task_id, alt_id]
-                    if len(intervals) > 1:
-                        model.AddNoOverlap(intervals)
+    # for task_id in range(num_tasks):
+    for machine_id in ['GF']:
+        # for _, _, alt_id in presences.keys():
+        intervals = intervals_per_resources[machine_id]
+        import pudb;pudb.set_trace()
+        if len(intervals) > 1:
+            model.AddCumulative(intervals, machine_demands[machine_id], capacity[machine_id])
 
     # Makespan objective
     makespan = model.NewIntVar(0, horizon, 'makespan')
@@ -246,4 +253,4 @@ def flexible_jobshop(jobs=None, ranges=None):
 
     return solution
 
-# flexible_jobshop()
+flexible_jobshop()
