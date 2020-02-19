@@ -22,7 +22,7 @@ class SolutionPrinter(cp_model.CpSolverSolutionCallback):
         self.__solution_count += 1
 
 
-def flexible_jobshop(jobs=None, ranges=None, capacity=None):
+def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdowns=None):
     """Solve a small flexible jobshop problem."""
     # Data part.
     # jobs = [
@@ -32,8 +32,9 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
     # ]  # yapf:disable
     jobs = jobs or [[('GF', 14), ('BN', 20)], [('GF', 13), ('BN', 15)], [('GF', 15), ('BN', 10)], [('GF', 17), ('BN', 5)]]
     capacity = capacity or {'GF': 2, 'BN': 1}
-    warmups = {'GF': 1, 'BN': 2}
-    shutdowns = {'GF': 0, 'BN': 1}
+    # Default warmups and shutdowns are 0
+    warmups = warmups or collections.defaultdict(lambda: 0)
+    shutdowns = shutdowns or collections.defaultdict(lambda: 0)
     ranges = ranges or [(0, 20), (30, 40), (50, 100)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
@@ -83,7 +84,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
                     non_pacing_range[range_id] = rang[0] - previous_range
                     previous_range = rang[1]
             non_pacing_range[range_id + 1] = 0
-            import pudb;pudb.set_trace()
+
             duration_buckets = collections.defaultdict(list)
             for range_id, rang in enumerate(ranges):
                 for i in range(rang[0], rang[1]):
@@ -253,4 +254,4 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
 
     return solution
 
-flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])
+# flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])

@@ -64,3 +64,17 @@ class MachineCalendarTest(TestCase):
              (3, 0): AssignedTaskType(machine='GF', start=14, duration=37, end=51),
              (3, 1): AssignedTaskType(machine='BN', start=78, duration=5, end=83)
         })
+
+    def test_warmups_shutdowns(self):
+        jobs = [[('GF', 14)], [('GF', 13)], [('GF', 15)], [('GF', 17)]]
+        capacity = {'GF': 2}
+        ranges = [(0, 20), (30, 40), (50, 70)]
+        warmups = {'GF': 1, 'BN': 2}
+        shutdowns = {'GF': 0, 'BN': 1}
+        result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns)
+        self.assertDictEqual(result, {
+            (0, 0): AssignedTaskType(machine='GF', start=0, duration=15, end=15),   # warmup +1 per task
+            (1, 0): AssignedTaskType(machine='GF', start=0, duration=14, end=14),
+            (2, 0): AssignedTaskType(machine='GF', start=15, duration=37, end=52),  # warmup +2 on two ranges
+            (3, 0): AssignedTaskType(machine='GF', start=14, duration=39, end=53)
+        })
