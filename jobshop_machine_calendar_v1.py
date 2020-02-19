@@ -22,7 +22,7 @@ class SolutionPrinter(cp_model.CpSolverSolutionCallback):
         self.__solution_count += 1
 
 
-def flexible_jobshop(jobs=None, ranges=None):
+def flexible_jobshop(jobs=None, ranges=None, capacity=None):
     """Solve a small flexible jobshop problem."""
     # Data part.
     # jobs = [
@@ -30,9 +30,9 @@ def flexible_jobshop(jobs=None, ranges=None):
     #     [[(2, 0), (3, 1), (4, 2)], [(1, 0), (5, 1), (4, 2)], [(2, 0), (1, 1), (4, 2)]],
     #     [[(2, 0), (1, 1), (4, 2)], [(2, 0), (3, 1), (4, 2)], [(3, 0), (1, 1), (5, 2)]]
     # ]  # yapf:disable
-    jobs = jobs or [[('GF', 12)], [('GF', 13)], [('GF', 14)], [('GF', 15)]]
-    capacity = {'GF': 2}
-    ranges = ranges or [(0, 70)]  # machine availability schedule
+    jobs = jobs or [[('GF', 14), ('BN', 20)], [('GF', 13), ('BN', 15)], [('GF', 15), ('BN', 10)], [('GF', 17), ('BN', 5)]]
+    capacity = capacity or {'GF': 2, 'BN': 1}
+    ranges = ranges or [(0, 20), (30, 40), (50, 100)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
     previous_range = 0
@@ -99,7 +99,7 @@ def flexible_jobshop(jobs=None, ranges=None):
                                 break
                             else:
                                 remaining = remaining - (ranges[j][1] - ranges[j][0])
-            print(duration_buckets)
+            print(machine, duration_buckets)
             max_duration = duration_time
 
             for l_duration, values in duration_buckets.items():
@@ -137,11 +137,11 @@ def flexible_jobshop(jobs=None, ranges=None):
                        hours, 'start' + alt_suffix)
                     l_duration = l_duration
                     l_end = model.NewIntVar(0, horizon, 'end' + alt_suffix)
-                    l_interval = model.NewIntervalVar(
-                       l_start, l_duration, l_end,
-                       'interval' + alt_suffix)
 
                     bool_var = model.NewBoolVar('d' + alt_suffix)
+                    l_interval = model.NewOptionalIntervalVar(
+                       l_start, l_duration, l_end, bool_var,
+                       'interval' + alt_suffix)
                     # TODO: see if we apply not to start but to l_start?? It seems that we have to apply
                     # the constraint for start times to the original start times domain, not to the local
                     # start times which are already respecting those time constraints
@@ -180,23 +180,21 @@ def flexible_jobshop(jobs=None, ranges=None):
 
         job_ends.append(previous_end)
 
-    # Create machines constraints.
-    # for job_id in all_jobs:
-
-    num_tasks = len(job)
-
-    # for task_id in range(num_tasks):
-    for machine_id in ['GF']:
-        # for _, _, alt_id in presences.keys():
+    # Create machines constraints
+    for machine_id in capacity.keys():
         intervals = intervals_per_resources[machine_id]
-        import pudb;pudb.set_trace()
         if len(intervals) > 1:
+            # if capacity[machine_id] > 1:
             model.AddCumulative(intervals, machine_demands[machine_id], capacity[machine_id])
+            # else:
+            #     model.AddNoOverlap(intervals)
 
     # Makespan objective
     makespan = model.NewIntVar(0, horizon, 'makespan')
     model.AddMaxEquality(makespan, job_ends)
     model.Minimize(makespan)
+
+    print(model.Validate())
 
     # Solve model.
     solver = cp_model.CpSolver()
@@ -253,4 +251,4 @@ def flexible_jobshop(jobs=None, ranges=None):
 
     return solution
 
-flexible_jobshop()
+# flexible_jobshop()

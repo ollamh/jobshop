@@ -5,11 +5,18 @@ from jobshop_machine_calendar_v1 import flexible_jobshop, AssignedTaskType
 
 class MachineCalendarTest(TestCase):
 
-    def test_default(self):
-        result = flexible_jobshop()
+    def test_single_capacity_one_job(self):
+        result = flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12), ('GF', 13)]], ranges=[(0, 11), (15, 30)])
         self.assertDictEqual(result, {
             (0, 0): AssignedTaskType(machine='GF', start=0, duration=16, end=16),
             (0, 1): AssignedTaskType(machine='GF', start=16, duration=13, end=29)
+        })
+
+    def test_single_capacity_multi_job(self):
+        result = flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 30)])
+        self.assertDictEqual(result, {
+            (0, 0): AssignedTaskType(machine='GF', start=0, duration=16, end=16),
+            (1, 0): AssignedTaskType(machine='GF', start=16, duration=13, end=29)
         })
 
     def test_no_split(self):
@@ -29,3 +36,31 @@ class MachineCalendarTest(TestCase):
         result = flexible_jobshop(jobs=jobs, ranges=ranges)
         self.assertIsNone(result)
 
+    def test_capacity_two(self):
+        jobs = [[('GF', 14)], [('GF', 13)], [('GF', 15)], [('GF', 17)]]
+        capacity = {'GF': 2}
+        ranges = [(0, 20), (30, 40), (50, 70)]
+        result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity)
+        self.assertDictEqual(result, {
+            (0, 0): AssignedTaskType(machine='GF', start=0, duration=14, end=14),
+            (1, 0): AssignedTaskType(machine='GF', start=0, duration=13, end=13),
+            (2, 0): AssignedTaskType(machine='GF', start=14, duration=25, end=39),
+            (3, 0): AssignedTaskType(machine='GF', start=13, duration=27, end=40)
+        })
+
+    def test_multiple_resources(self):
+        jobs = [[('GF', 14), ('BN', 20)], [('GF', 13), ('BN', 15)], [('GF', 15), ('BN', 10)],
+                        [('GF', 17), ('BN', 5)]]
+        capacity = {'GF': 2, 'BN': 1}
+        ranges = [(0, 20), (30, 40), (50, 100)]
+        result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity)
+        self.assertDictEqual(result, {
+            (0, 0): AssignedTaskType(machine='GF', start=0, duration=14, end=14),
+            (0, 1): AssignedTaskType(machine='BN', start=38, duration=30, end=68),
+            (1, 0): AssignedTaskType(machine='GF', start=0, duration=13, end=13),
+             (1, 1): AssignedTaskType(machine='BN', start=13, duration=25, end=38),
+             (2, 0): AssignedTaskType(machine='GF', start=13, duration=25, end=38),
+             (2, 1): AssignedTaskType(machine='BN', start=68, duration=10, end=78),
+             (3, 0): AssignedTaskType(machine='GF', start=14, duration=37, end=51),
+             (3, 1): AssignedTaskType(machine='BN', start=78, duration=5, end=83)
+        })
