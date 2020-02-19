@@ -32,6 +32,8 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
     # ]  # yapf:disable
     jobs = jobs or [[('GF', 14), ('BN', 20)], [('GF', 13), ('BN', 15)], [('GF', 15), ('BN', 10)], [('GF', 17), ('BN', 5)]]
     capacity = capacity or {'GF': 2, 'BN': 1}
+    warmups = {'GF': 1, 'BN': 2}
+    shutdowns = {'GF': 0, 'BN': 1}
     ranges = ranges or [(0, 20), (30, 40), (50, 100)]  # machine availability schedule
     spacing_range = {}
     non_pacing_range = {}
@@ -81,20 +83,20 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
                     non_pacing_range[range_id] = rang[0] - previous_range
                     previous_range = rang[1]
             non_pacing_range[range_id + 1] = 0
-
+            import pudb;pudb.set_trace()
             duration_buckets = collections.defaultdict(list)
             for range_id, rang in enumerate(ranges):
                 for i in range(rang[0], rang[1]):
                     sum_pacing = 0
-                    if (i + duration_time) <= rang[1]:
-                        duration_buckets[duration_time].append(i)
+                    if (i + duration_time + warmups[machine] + shutdowns[machine]) <= rang[1]:
+                        duration_buckets[duration_time + warmups[machine] + shutdowns[machine]].append(i)
                         sum_pacing = 0
                     else:
-                        remaining = duration_time - (rang[1] - i)
+                        remaining = duration_time + warmups[machine] + shutdowns[machine] - (rang[1] - i)
                         for j in range((range_id + 1), range_count + 1):
                             if remaining <= ranges[j][1] - ranges[j][0]:
                                 for z in range(range_id, j):
-                                    sum_pacing = sum_pacing + non_pacing_range[z + 1]
+                                    sum_pacing = sum_pacing + shutdowns[machine] + non_pacing_range[z + 1] + warmups[machine]
                                 duration_buckets[duration_time + sum_pacing].append(i)
                                 break
                             else:
@@ -251,4 +253,4 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None):
 
     return solution
 
-# flexible_jobshop()
+flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])
