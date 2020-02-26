@@ -3,9 +3,13 @@ from __future__ import print_function
 import collections
 from ortools.sat.python import cp_model
 
+from common.solvers.flexible_job_shop import Solution
+from common.plotter import Plotter
+
 TaskType = collections.namedtuple('TaskType', 'start end interval')
 # Named tuple to manipulate solution information.
 AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
+TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
 
 
 class SolutionPrinter(cp_model.CpSolverSolutionCallback):
@@ -22,7 +26,7 @@ class SolutionPrinter(cp_model.CpSolverSolutionCallback):
         self.__solution_count += 1
 
 
-def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdowns=None):
+def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdowns=None, max_time_in_seconds=None):
     """Solve a small flexible jobshop problem."""
     # Data part.
     # jobs = [
@@ -36,6 +40,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
     warmups = warmups or collections.defaultdict(lambda: 0)
     shutdowns = shutdowns or collections.defaultdict(lambda: 0)
     ranges = ranges or [(0, 20), (30, 40), (50, 100)]  # machine availability schedule
+    start_times = [(i[0], i[1] - 1) for i in ranges]
     spacing_range = {}
     non_pacing_range = {}
     previous_range = 0
@@ -66,6 +71,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
 
     # Scan the jobs and create the relevant variables and intervals.
     for job_id, job in enumerate(jobs):
+        print(f'Working on the {job_id}')
         previous_end = None
         for task_id, task in enumerate(job):
 
@@ -102,7 +108,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
                                 break
                             else:
                                 remaining = remaining - (ranges[j][1] - ranges[j][0])
-            print(machine, duration_buckets)
+            #print(machine, duration_buckets)
             max_duration = duration_time
 
             for l_duration, values in duration_buckets.items():
@@ -112,7 +118,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
             # Create main interval for the task.
             suffix_name = '_j%i_t%i' % (job_id, task_id)
             start = model.NewIntVarFromDomain(
-                    cp_model.Domain.FromIntervals(ranges), 'start' + suffix_name)
+                    cp_model.Domain.FromIntervals(start_times), 'start' + suffix_name)
             duration = model.NewIntVar(duration_time, max_duration,
                                         'duration' + suffix_name)
             end = model.NewIntVar(0, horizon, 'end' + suffix_name)
@@ -197,11 +203,12 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
     model.AddMaxEquality(makespan, job_ends)
     model.Minimize(makespan)
 
-    print(model.Validate())
-
     # Solve model.
     solver = cp_model.CpSolver()
-    solver.parameters.search_branching = cp_model.FIXED_SEARCH
+    # solver.parameters.search_branching = cp_model.FIXED_SEARCH
+    solver.parameters.num_search_workers = 2
+    if max_time_in_seconds:
+        solver.parameters.max_time_in_seconds = max_time_in_seconds
     solution_printer = SolutionPrinter()
     status = solver.SolveWithSolutionCallback(model, solution_printer)
 
@@ -222,8 +229,9 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
 
     # Print final solution.
     solution = {}
+    plotter_solution = Solution()
     for job_id in all_jobs:
-        print('Job %i:' % job_id)
+        #print('Job %i:' % job_id)
         for task_id in range(len(jobs[job_id])):
             start_value = solver.Value(starts[(job_id, task_id)])
             machine = -1
@@ -241,6 +249,9 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
                     selected = alt_id
                     solution[job_id, task_id] = AssignedTaskType(
                         machine=machine, start=start_value, duration=duration, end=end)
+                    plotter_solution.append(job_id, TaskSolution(
+                        task_id, start_value, selected, machine, duration
+                    ))
             print(
                 '  task_%i_%i starts at %i ends at %i (alt %i, machine %s, duration %i)' %
                 (job_id, task_id, start_value, end, selected, machine, duration))
@@ -252,6 +263,23 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
     print('  - branches  : %i' % solver.NumBranches())
     print('  - wall time : %f s' % solver.WallTime())
 
-    return solution
+    return solution, plotter_solution
 
 # flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])
+
+
+import random
+
+jobs = []
+for i in range(100):
+    jobs.append([('GF', random.randint(1, 10)), ('BN', random.randint(1, 10))])
+# jobs = [[('GF', 6)], [('GF', 8)], [('GF', 3)], [('GF', 1)], [('GF', 10)], [('GF', 10)], [('GF', 8)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 4)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 5)], [('GF', 9)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 9)], [('GF', 8)], [('GF', 5)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 1)], [('GF', 7)], [('GF', 8)], [('GF', 9)], [('GF', 6)], [('GF', 6)], [('GF', 2)], [('GF', 6)], [('GF', 8)], [('GF', 1)], [('GF', 5)], [('GF', 4)], [('GF', 1)], [('GF', 10)], [('GF', 9)], [('GF', 5)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 9)], [('GF', 4)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 8)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 2)], [('GF', 6)], [('GF', 3)], [('GF', 6)], [('GF', 8)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 8)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 9)], [('GF', 1)], [('GF', 8)], [('GF', 5)], [('GF', 5)], [('GF', 10)], [('GF', 8)], [('GF', 6)], [('GF', 9)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 7)], [('GF', 3)], [('GF', 8)], [('GF', 3)], [('GF', 4)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 5)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 10)], [('GF', 3)], [('GF', 4)], [('GF', 8)], [('GF', 7)], [('GF', 7)], [('GF', 4)], [('GF', 1)], [('GF', 8)], [('GF', 4)], [('GF', 2)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 6)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 10)], [('GF', 7)], [('GF', 4)], [('GF', 6)], [('GF', 5)], [('GF', 4)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 3)], [('GF', 5)], [('GF', 9)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 4)], [('GF', 4)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 2)], [('GF', 5)], [('GF', 1)], [('GF', 4)], [('GF', 3)], [('GF', 3)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 9)], [('GF', 5)], [('GF', 2)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 7)], [('GF', 7)], [('GF', 5)], [('GF', 5)], [('GF', 7)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 3)], [('GF', 8)], [('GF', 9)], [('GF', 2)], [('GF', 9)], [('GF', 6)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 1)], [('GF', 8)], [('GF', 7)], [('GF', 6)], [('GF', 4)], [('GF', 3)], [('GF', 8)], [('GF', 8)], [('GF', 5)], [('GF', 6)]]
+capacity = {'GF': 1, 'BN': 1}
+ranges = [(0, 100), (150, 170), (200, 500), (600, 4000)]
+# ranges = [(0, 100), (200, 500), (600, 1000), (1200, 1500), (1700, 4000)]
+warmups = {'GF': 0, 'BN': 0}
+shutdowns = {'GF': 0, 'BN': 0}
+print(jobs)
+result, plotter_solution = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns, max_time_in_seconds=60)
+plotter = Plotter(plotter_solution)
+plotter.plot()

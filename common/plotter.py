@@ -11,7 +11,7 @@ class Plotter:
         self.fig, self.ax = plt.subplots()
 
     def plot(self):
-        colors = 'rgbwmc'
+        colors = 'rgbymc'
         jobs = self.solution.keys()
         y_tickslabels = []
         y_pos = np.arange(len(jobs))

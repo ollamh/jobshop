@@ -85,10 +85,13 @@ class FlexibleJobShop:
         self.resource_availability_periods = collections.defaultdict(list)
         self.resource_non_pacing_ranges = collections.defaultdict(dict)
         self.resource_pacing_ranges = collections.defaultdict(dict)
+        # Calculate the resource availability based on the calendar and the planner starting date
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource] = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar, days=self._horizon_days)
-            resource_pacing_ranges, resource_non_pacing_ranges = self._calculate_ranges(self.resource_availability_periods[resource])
+            resource_pacing_ranges, resource_non_pacing_ranges = self._calculate_ranges(
+                self.resource_availability_periods[resource]
+            )
             self.resource_pacing_ranges[resource] = resource_pacing_ranges
             self.resource_non_pacing_ranges[resource] = resource_non_pacing_ranges
         self._model = cp_model.CpModel()
@@ -225,6 +228,8 @@ class FlexibleJobShop:
                         l_start = self._model.NewIntVar(0, self._horizon, 'start' + alt_suffix)
                         l_duration = task[alt_id][0]
                         l_end = self._model.NewIntVar(0, self._horizon, 'end' + alt_suffix)
+                        # We use OptionalIntervalVar to be able to apply capacity constraints
+                        # later, otherwise the solution will be INFEASIBLE
                         l_interval = self._model.NewOptionalIntervalVar(
                             l_start, l_duration, l_end, l_presence,
                             'interval' + alt_suffix)
@@ -258,6 +263,7 @@ class FlexibleJobShop:
             self.job_ends.append(previous_end)
 
             # Create machines constraints.
+            # Apply capacity constraints
             for machine_id in self.machines:
                 intervals = self.intervals_per_resources[machine_id]
                 logger.error(intervals)
