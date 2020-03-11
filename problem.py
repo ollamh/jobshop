@@ -8,7 +8,7 @@
 6. The resource can have timetable ( + extra work slots, + extra stops)  https://groups.google.com/forum/#!msg/or-tools-discuss/DA_4Pniwhn8/BH2vO5K1BgAJ
 7. The minimum job interval is 10 minutes (?)
 8. The job planning horizon is not fixed
-9. The job has a priority
+9. The job has a priority (+)
 10. The task has a cost
 11. The capacity is variable with time (try playing with times of task per resource)
 """

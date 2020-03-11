@@ -170,7 +170,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
                     intervals_per_resources[machine].append(l_interval)
                     machine_presences[job_id, task_id, i, bool_var] = machine
                     durations[job_id, task_id, i, bool_var] = l_duration
-                    priorities[machine][job_priority].append(l_start)
+                    priorities[machine][job_priority].append((l_start, bool_var))
 
                     # Store the presences for the solution.
                     presences[(job_id, task_id, i)] = bool_var
@@ -187,7 +187,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
                 machine_presences[job_id, task_id, 0, 1] = machine
                 # We take default task duration from the jobs list
                 durations[job_id, task_id, 0, 1] = jobs[job_id]['tasks'][task_id][1]
-                priorities[machine][job_priority].append(start)
+                priorities[machine][job_priority].append((start, 1))
 
                 machine_demands[machine].append(1)
 
@@ -207,17 +207,24 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
         # Otherwise the model.Add(lesser priority start > bigger priority start) should have an opposite sign '<'
         # which doesn't make sense
         machine_priority_keys = sorted(machine_priorities.keys(), reverse=True)
-        for i, machine_priority in enumerate(machine_priority_keys):
+        for j, machine_priority in enumerate(machine_priority_keys):
             try:
-                lesser_priority_starts = priorities[machine_id][i + 1]
-                current_priority_starts = priorities[machine_id][i]
-            except IndexError:
+                lesser_priority_starts = priorities[machine_id][machine_priority - 1]
+                current_priority_starts = priorities[machine_id][machine_priority]
+            except KeyError:
                 continue
             else:
-                for current_priority_start in current_priority_starts:
-                    for lesser_priority_start in lesser_priority_starts:
-                        model.Add(lesser_priority_start > current_priority_start)
-
+                # XXX: Find another way to check intersection of two intervals other than their domain values
+                for current_priority_start, current_presence in current_priority_starts:
+                    for lesser_priority_start, lesser_presence in lesser_priority_starts:
+                        current_priority_domain = cp_model.Domain.FromIntervals(
+                            list(zip(current_priority_start.Proto().domain[::2],
+                                     current_priority_start.Proto().domain[1::2])))
+                        lesser_priority_domain = cp_model.Domain.FromIntervals(
+                            list(zip(lesser_priority_start.Proto().domain[::2],
+                                     lesser_priority_start.Proto().domain[1::2])))
+                        if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
+                            model.Add(lesser_priority_start > current_priority_start).OnlyEnforceIf([current_presence, lesser_presence])
 
         # Makespan objective
     makespan = model.NewIntVar(0, horizon, 'makespan')
@@ -278,18 +285,26 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
 # flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])
 
 
-# import random
-#
+import random
+
 # jobs = []
-# for i in range(100):
-#     jobs.append([('GF', random.randint(1, 10)), ('BN', random.randint(1, 10))])
-# # jobs = [[('GF', 6)], [('GF', 8)], [('GF', 3)], [('GF', 1)], [('GF', 10)], [('GF', 10)], [('GF', 8)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 4)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 5)], [('GF', 9)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 9)], [('GF', 8)], [('GF', 5)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 1)], [('GF', 7)], [('GF', 8)], [('GF', 9)], [('GF', 6)], [('GF', 6)], [('GF', 2)], [('GF', 6)], [('GF', 8)], [('GF', 1)], [('GF', 5)], [('GF', 4)], [('GF', 1)], [('GF', 10)], [('GF', 9)], [('GF', 5)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 9)], [('GF', 4)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 8)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 2)], [('GF', 6)], [('GF', 3)], [('GF', 6)], [('GF', 8)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 8)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 9)], [('GF', 1)], [('GF', 8)], [('GF', 5)], [('GF', 5)], [('GF', 10)], [('GF', 8)], [('GF', 6)], [('GF', 9)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 7)], [('GF', 3)], [('GF', 8)], [('GF', 3)], [('GF', 4)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 5)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 10)], [('GF', 3)], [('GF', 4)], [('GF', 8)], [('GF', 7)], [('GF', 7)], [('GF', 4)], [('GF', 1)], [('GF', 8)], [('GF', 4)], [('GF', 2)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 6)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 10)], [('GF', 7)], [('GF', 4)], [('GF', 6)], [('GF', 5)], [('GF', 4)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 3)], [('GF', 5)], [('GF', 9)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 4)], [('GF', 4)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 2)], [('GF', 5)], [('GF', 1)], [('GF', 4)], [('GF', 3)], [('GF', 3)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 9)], [('GF', 5)], [('GF', 2)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 7)], [('GF', 7)], [('GF', 5)], [('GF', 5)], [('GF', 7)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 3)], [('GF', 8)], [('GF', 9)], [('GF', 2)], [('GF', 9)], [('GF', 6)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 1)], [('GF', 8)], [('GF', 7)], [('GF', 6)], [('GF', 4)], [('GF', 3)], [('GF', 8)], [('GF', 8)], [('GF', 5)], [('GF', 6)]]
-# capacity = {'GF': 1, 'BN': 1}
-# ranges = [(0, 100), (150, 170), (200, 500), (600, 4000)]
-# # ranges = [(0, 100), (200, 500), (600, 1000), (1200, 1500), (1700, 4000)]
-# warmups = {'GF': 0, 'BN': 0}
-# shutdowns = {'GF': 0, 'BN': 0}
+# for i in range(5):
+#     jobs.append({"tasks": [('GF', random.randint(1, 10)), ('BN', random.randint(1, 10))], "priority": random.randint(1, 2)})
+# jobs = [[('GF', 6)], [('GF', 8)], [('GF', 3)], [('GF', 1)], [('GF', 10)], [('GF', 10)], [('GF', 8)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 4)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 5)], [('GF', 9)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 9)], [('GF', 8)], [('GF', 5)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 1)], [('GF', 7)], [('GF', 8)], [('GF', 9)], [('GF', 6)], [('GF', 6)], [('GF', 2)], [('GF', 6)], [('GF', 8)], [('GF', 1)], [('GF', 5)], [('GF', 4)], [('GF', 1)], [('GF', 10)], [('GF', 9)], [('GF', 5)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 9)], [('GF', 4)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 8)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 2)], [('GF', 6)], [('GF', 3)], [('GF', 6)], [('GF', 8)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 8)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 9)], [('GF', 1)], [('GF', 8)], [('GF', 5)], [('GF', 5)], [('GF', 10)], [('GF', 8)], [('GF', 6)], [('GF', 9)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 7)], [('GF', 3)], [('GF', 8)], [('GF', 3)], [('GF', 4)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 5)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 10)], [('GF', 3)], [('GF', 4)], [('GF', 8)], [('GF', 7)], [('GF', 7)], [('GF', 4)], [('GF', 1)], [('GF', 8)], [('GF', 4)], [('GF', 2)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 6)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 10)], [('GF', 7)], [('GF', 4)], [('GF', 6)], [('GF', 5)], [('GF', 4)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 3)], [('GF', 5)], [('GF', 9)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 4)], [('GF', 4)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 2)], [('GF', 5)], [('GF', 1)], [('GF', 4)], [('GF', 3)], [('GF', 3)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 9)], [('GF', 5)], [('GF', 2)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 7)], [('GF', 7)], [('GF', 5)], [('GF', 5)], [('GF', 7)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 3)], [('GF', 8)], [('GF', 9)], [('GF', 2)], [('GF', 9)], [('GF', 6)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 1)], [('GF', 8)], [('GF', 7)], [('GF', 6)], [('GF', 4)], [('GF', 3)], [('GF', 8)], [('GF', 8)], [('GF', 5)], [('GF', 6)]]
+jobs = [
+    {'tasks': [('GF', 6), ('BN', 16)], 'priority': 2},
+    {'tasks': [('GF', 9), ('BN', 8)], 'priority': 1},
+    {'tasks': [('GF', 1), ('BN', 2)], 'priority': 1},
+    {'tasks': [('GF', 9), ('BN', 5)], 'priority': 1},
+    {'tasks': [('GF', 2), ('BN', 10)], 'priority': 2}
+]
 # print(jobs)
-# result, plotter_solution = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns, max_time_in_seconds=60)
-# plotter = Plotter(plotter_solution)
-# plotter.plot()
+capacity = {'GF': 1, 'BN': 2}
+ranges = [(0, 100), (150, 170), (200, 500), (600, 6000)]
+# ranges = [(0, 100), (200, 500), (600, 1000), (1200, 1500), (1700, 4000)]
+warmups = {'GF': 0, 'BN': 0}
+shutdowns = {'GF': 0, 'BN': 0}
+print(jobs)
+result, plotter_solution = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns, max_time_in_seconds=60)
+plotter = Plotter(plotter_solution)
+plotter.plot()
