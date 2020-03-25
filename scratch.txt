@@ -1,0 +1,97 @@
+1. Base class for FlexibleJobSolver
+ - main workflow:
+    - prepare_input()
+    - apply_constraints()
+    - run_solver()
+    - prepare_output()
+
+2. Plugin system for
+  - capacity
+  - warmup & shutdown
+  - machine calendar
+  - priority
+  - task cost (feature TODO)
+
+
+class Plugin:
+   def prepare_data(input_data):
+       self.prepared_data
+   def apply_constraints():
+       return [('Add', *args, **kwargs),('Add', *args, **kwargs)]
+
+
+class Solver:
+
+    def __init__...
+        self.plugins = load_plugins()
+        """
+        [
+            plugin_1_obj,
+            plugin_2_obj,
+            ...
+        ]
+        """
+
+    def apply_constraints:
+       for plugin in self.plugins:
+            constraints = plugin.apply_constraints()
+            for constraint in constraints:
+                getattr(self.model, constraint[0])(*constraint[1], **constraint[2])
+
+--- OR  ---
+
+class Solver:
+    def __init__(self, data):
+        self.model = []
+        self.data = data
+
+    def apply_constraints(self):
+        print('Call apply constraints on Base Solver')
+
+    def prepare(self):
+        pass
+
+
+class BasePlugin:
+
+    def apply_constraints(self):
+        pass
+
+    def prepare(self):
+        pass
+
+
+class CapacityPlugin(BasePlugin):
+
+    def prepare(self):
+        self.__prepared_data = self.data.get('capacity')
+        super().prepare()
+
+    def apply_constraints(self):
+        self.model.append({'capacity': self.__prepared_data})
+        print('Call apply constraints on CapacityMixin')
+        super(CapacityPlugin, self).apply_constraints()
+
+
+class PriorityPlugin(BasePlugin):
+
+    def prepare(self):
+        self.__prepared_data = self.data.get('priority')
+        super().prepare()
+
+    def apply_constraints(self):
+        self.model.append({'priority': self.__prepared_data})
+        print('Call apply constraints on PriorityMixin')
+        super(PriorityPlugin, self).apply_constraints()
+
+
+class PCSolver(CapacityPlugin, PriorityPlugin, Solver):
+    pass
+
+
+
+3. Create python package
+  - add setup.py
+  - add tests
+  - add fixtures
+
