@@ -13,7 +13,8 @@ from common.plotter import Plotter
 from common import utils
 
 # plugin system
-from plugins.BasePlugin import BasePlugin
+from my_application.plugins.capacity import Plugin as CapacityPlugin
+from my_application.plugins.resource_calendar import Plugin as ResourceCalendarPlugin
 
 # dev
 import logging
@@ -24,38 +25,48 @@ AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start dur
 TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
 
 
-class FlexibleJobShop:
+CONFIGURATION = {
+    'resources': ['GF', 'BN', 'BV'],
+    'capacity': {'GF': 2},
+    'warmups': {'GF': 0, 'BN': 0},
+    'shutdowns': {'GF': 0, 'BN': 0}
+}
 
-    def __init__(self, jobs, plugins=[], data=None):
-        self._jobs = jobs
 
-        self._durations = {}
-        self._job_ends = []
-        self._machine_presences = {}
-        self._presences = {}
-        self._solution = {}
-        self._solver = None
-        self._starts = {}
-        self._status = None
+class FlexibleJobShop(CapacityPlugin, ResourceCalendarPlugin):
 
-        self._abs_start_date = datetime.now()
-        self._horizon = self._find_horizon()
-        self._model = cp_model.CpModel()
-        self._num_jobs = len(jobs)
-        self._all_jobs = range(self._num_jobs)
+    tick = 6  # 10 minutes
+
+    def __init__(self, configuration, jobs, *args, **kwargs):
+        self.configuration = configuration.copy()
+        self.jobs = jobs
+        self.resources = self.configuration['resources']
+        self.horizon = self._find_horizon()
+        super(FlexibleJobShop, self).__init__(configuration, jobs, *args, **kwargs)
+        # self._durations = {}
+        # self._job_ends = []
+        # self._machine_presences = {}
+        # self._presences = {}
+        # self._solution = {}
+        # self._solver = None
+        # self._starts = {}
+        # self._status = None
+        # 
+        # self._abs_start_date = datetime.now()
+        # self._horizon = self._find_horizon()
+        # self._model = cp_model.CpModel()
+        # self._num_jobs = len(jobs)
+        # self._all_jobs = range(self._num_jobs)
 
 
     # ########## main methods ##########
 
-    def prepare_input(self):
-        # convert input in a "readable" format for solver
-        pass
+    def prepare_data(self):
+        super(FlexibleJobShop, self).prepare_data()
 
 
     def apply_constraints(self):
-        # add classic constraints from the jobshop problem
-        # plus constraints from plugins
-        pass
+        super(FlexibleJobShop, self).apply_constraints()
 
 
     def set_objective(self):
@@ -137,28 +148,34 @@ class FlexibleJobShop:
         # get final time as jobs are run in series
         horizon = 0
 
-        for job in self._jobs.values():
-            for task in job:
-                max_task_duration = 0
-                for alternative in task:
-                    max_task_duration = max(max_task_duration, alternative[0])
-                horizon += max_task_duration
+        for job in self.jobs:
+            max_task_duration = 0
+            for (resource, task_duration) in job['tasks']:
+                max_task_duration = max(max_task_duration, task_duration)
+            horizon += max_task_duration
 
         return horizon
 
-
-if __name__ == "__main__":
-    # execute only if run as a script
-
-    jobs = {
-        'job0': [[(216, 'G')], [(18, 'BN')], [(9, 'T1')], [(4, 'T2')], [(6, 'PK')]],
-        'job1': [[(216, 'G')], [(8, 'BV')], [(9, 'T2')], [(2, 'PK')]],
-        'job2': [[(216, 'G')], [(9, 'BN')], [(9, 'T2')], [(3, 'T1')], [(2, 'PK')]]
-    }
-
-    fjs = FlexibleJobShop(jobs)
-    fjs.prepare_input()
-    fjs.apply_constraints()
-    fjs.run_solver()
-    fjs.prepare_output()
-    fjs.print_plotter()
+#
+# if __name__ == "__main__":
+#     # execute only if run as a script
+#
+#     # jobs = {
+#     #     'job0': [[(216, 'G')], [(18, 'BN')], [(9, 'T1')], [(4, 'T2')], [(6, 'PK')]],
+#     #     'job1': [[(216, 'G')], [(8, 'BV')], [(9, 'T2')], [(2, 'PK')]],
+#     #     'job2': [[(216, 'G')], [(9, 'BN')], [(9, 'T2')], [(3, 'T1')], [(2, 'PK')]]
+#     # }
+#
+#     fjs = FlexibleJobShop(CONFIGURATION, [
+#             {"tasks": [('GF', 14)], "priority": 3},
+#             {"tasks": [('GF', 13)], "priority": 2},
+#             {"tasks": [('GF', 15)], "priority": 2},
+#             {"tasks": [('GF', 17)], "priority": 1}
+#         ])
+#
+#     fjs.prepare_data()
+#     fjs.apply_constraints()
+#
+#     # fjs.run_solver()
+#     # fjs.prepare_output()
+#     # fjs.print_plotter()

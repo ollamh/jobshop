@@ -16,13 +16,11 @@ _logger = logging.getLogger(__name__)
 
 class BasePlugin:
 
-    def __init__(self):
-        self.__prepared_data = None
-
+    def __init__(self, *args, **kwargs):
+        pass
 
     def prepare_data(self):
         pass
-
 
     def apply_constraints(self):
         pass
