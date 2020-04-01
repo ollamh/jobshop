@@ -11,6 +11,9 @@
   - machine calendar
   - priority
   - task cost (feature TODO)
+  - for already running tasks how to approach:
+    - consider the already running task as the highest priority among others
+    - calculate the planning timeline for the resource starting from the end time of all currently running task per resource (keep in mind the capacity)
 
 
 class Plugin:
