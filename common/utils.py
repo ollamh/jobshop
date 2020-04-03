@@ -1,4 +1,6 @@
+
 from collections import defaultdict
+from typing import List
 from datetime import datetime, timedelta, date, time
 from dateutil import rrule
 import math
@@ -99,6 +101,7 @@ def get_resource_schedule(start_date, department, schedules, days=7, tick=None, 
 
     for period_start_date, period_length in department_schedule:
         converted_period_start = convert_date_to_period(start_date, period_start_date, tick=tick)
+        # TODO: Look into this issue - the tick is not a right thing here
         converted_period_end = converted_period_start + period_length * 60 // tick
         logger.debug(f'Got converted period for {start_date} and {period_start_date}:'
                      f' {converted_period_start} - {converted_period_end}')
@@ -107,4 +110,30 @@ def get_resource_schedule(start_date, department, schedules, days=7, tick=None, 
         else:
             if converted_period_end > 0:
                 results.append((0, converted_period_end))
-    return sorted(results, key=lambda x: x[0])
+    results = sorted(results, key=lambda x: x[0])
+    return combine_ranges(results)
+
+
+def combine_ranges(ranges: List) -> List:
+    """
+    Combines the list of tuples according to the rule
+    [(0, 2), (3, 5), (5, 7), (7, 10)] -> [(0, 2), (3, 10)]
+    :param ranges: List of tuples
+    :return: List of tuples
+    """
+    if not ranges:
+        return []
+    ranges = ranges.copy()
+    output = []
+    candidate = None
+    range = ranges.pop(0)
+    for next_range in ranges:
+        if range[1] == next_range[0]:
+            candidate = (range[0], next_range[1])
+            range = candidate
+        else:
+            output.append(range)
+            range = next_range
+    if candidate:
+        output.append(candidate)
+    return output

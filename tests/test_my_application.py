@@ -56,10 +56,14 @@ class MyApplicationTest(TestCase):
                 }
             }
         }
+        # TODO: Currently we set duration time in hours for easier testing
         self.jobs = [
-            {"tasks": [('GF', 140)], "priority": 3},
-            {"tasks": [('GF', 130)], "priority": 2},
-            {"tasks": [('GF', 150)], "priority": 2},
-            {"tasks": [('GF', 170)], "priority": 1}
+            {"tasks": [('GF', 14)], "priority": 3},
+            {"tasks": [('GF', 13)], "priority": 2},
+            {"tasks": [('GF', 15)], "priority": 2},
+            {"tasks": [('GF', 17)], "priority": 1}
         ]
         fjs = FlexibleJobShop(self.configuration, self.jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.run_solver()

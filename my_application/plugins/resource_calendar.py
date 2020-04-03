@@ -1,9 +1,15 @@
 import collections
+from typing import Dict
 from datetime import datetime
+
+from ortools.sat.python import cp_model
 
 from common.utils import get_resource_schedule
 
 from .base import BasePlugin
+
+import logging
+_logger = logging.getLogger(__name__)
 
 
 class Plugin(BasePlugin):
@@ -12,35 +18,136 @@ class Plugin(BasePlugin):
         self._resource_calendar = self.configuration['resource_calendar']
         self._warmups = self.configuration.get('warmups') or collections.defaultdict(lambda: 0)
         self._shutdowns = self.configuration.get('shutdowns') or collections.defaultdict(lambda: 0)
-        self._horizon_days = self.horizon // self.tick // 24 + 1
+        # TODO: Check how we calculate horizon in days
+        self._horizon_days = self.horizon * 60 // self.tick // 24 + 1
         self._start_date = datetime.now()
+        self.start_times = collections.defaultdict(list)
+        # Global storage of variables.
+        self.intervals_per_resources = collections.defaultdict(list)
+        self.machine_presences = {}
+        self.durations = {}
+        self.starts = {}  # indexed by (job_id, task_id).
+        self.presences = {}  # indexed by (job_id, task_id, alt_id).
+        self.job_ends = []
+        self.machine_demands = collections.defaultdict(list)
+        # TODO: Move to the priority plugin
+        self.priorities = collections.defaultdict(lambda: collections.defaultdict(list))
+
         self.resource_availability_periods = collections.defaultdict(list)
         self.resource_pacing_ranges = collections.defaultdict(list)
+        self.range_count = collections.defaultdict(int)
         self.resource_non_pacing_ranges = collections.defaultdict(list)
-        self.duration_buckets = collections.defaultdict(list)
+        self.duration_buckets = collections.defaultdict(lambda: collections.defaultdict(list))
+        self.max_duration = collections.defaultdict(lambda: collections.defaultdict(int))
 
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource] = get_resource_schedule(
-                self._start_date, resource, self._resource_calendar, days=self._horizon_days)
-
+                self._start_date, resource, self._resource_calendar, tick=self.tick, days=self._horizon_days)
+            self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
-            self.resource_pacing_ranges[resource] = res['resource_pacing_ranges']
-            self.resource_non_pacing_ranges[resource] = res['resource_non_pacing_ranges']
-            # self.range_count[resource] = res['range_count']
+            self.resource_pacing_ranges[resource] = res['spacing_range']
+            self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
+            self.range_count[resource] = res['range_count']
 
     def prepare_data(self):
         for job_id, job in enumerate(self.jobs):
-            print(f'Working on the {job_id}')
+            _logger.debug(f'Working on the {job_id}')
             previous_end = None
             for task_id, task in enumerate(job['tasks']):
-                machine = task[0]
-                duration_time = task[1]
-                # self._calculate_duration_buckets(task)
+                self._calculate_duration_buckets(job_id, task_id, task)
 
     def apply_constraints(self):
-        pass
+        for job_id, job in enumerate(self.jobs):
+            previous_end = None
+            _logger.debug(f'Applying constraints to the {job_id}')
+            for task_id, task in enumerate(job['tasks']):
+                self._make_constraints(job_id, task_id, task, previous_end)
 
-    def _calculate_ranges(self, ranges):
+    def _make_constraints(self, job_id, task_id, task, previous_end):
+        resource, duration_time = task
+        start_times = self.start_times[resource]
+        # Create main interval for the task.
+        suffix_name = '_j%i_t%i' % (job_id, task_id)
+        start = self.model.NewIntVarFromDomain(
+            cp_model.Domain.FromIntervals(start_times), 'start' + suffix_name)
+        duration = self.model.NewIntVar(duration_time, self.max_duration[job_id, task_id],
+                                   'duration' + suffix_name)
+        end = self.model.NewIntVar(0, self.horizon, 'end' + suffix_name)
+        interval = self.model.NewIntervalVar(start, duration, end,
+                                        'interval' + suffix_name)
+
+        # Store the start for the solution.
+        self.starts[job_id, task_id] = start
+
+        # Add precedence with previous task in the same job.
+        # TODO: previous end is always 0..horizon, we have to define it probably as start + duration???
+        if previous_end:
+            self.model.Add(start >= previous_end)
+        previous_end = end
+        # Create alternative intervals.
+        all_bool_vars = []
+        if len(self.duration_buckets[job_id, task_id].items()) > 1:
+            # l_duration = alternative task duration
+            # values = domain for start times
+            # i = enumerate counter of all alternatives
+            for i, (l_duration, values) in enumerate(self.duration_buckets[job_id, task_id].items()):
+                alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
+                hours = cp_model.Domain.FromValues(values)
+                l_start = self.model.NewIntVarFromDomain(
+                    hours, 'start' + alt_suffix)
+                l_duration = l_duration
+                l_end = self.model.NewIntVar(0, self.horizon, 'end' + alt_suffix)
+
+                bool_var = self.model.NewBoolVar('d' + alt_suffix)
+                l_interval = self.model.NewOptionalIntervalVar(
+                    l_start, l_duration, l_end, bool_var,
+                    'interval' + alt_suffix)
+                # TODO: see if we apply not to start but to l_start?? It seems that we have to apply
+                # the constraint for start times to the original start times domain, not to the local
+                # start times which are already respecting those time constraints
+                self.model.AddLinearExpressionInDomain(start, hours).OnlyEnforceIf(bool_var)
+                # Link the master variables with the local ones.
+                self.model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
+                self.model.Add(start == l_start).OnlyEnforceIf(bool_var)
+                # model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                # TODO: Check whether we have to apply end constraint to global end and not to local end
+                # looks like we have to
+                self.model.Add(end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                all_bool_vars.append(bool_var)
+
+                # Add the local interval to the right machine.
+                self.intervals_per_resources[resource].append(l_interval)
+                self.machine_presences[job_id, task_id, i, bool_var] = resource
+                self.durations[job_id, task_id, i, bool_var] = l_duration
+                # TODO: Move to priority plugin
+                # self.priorities[resource][job_priority].append((l_start, bool_var))
+                self.priorities[resource][1].append((l_start, bool_var))
+
+                # Store the presences for the solution.
+                self.presences[(job_id, task_id, i)] = bool_var
+
+                self.machine_demands[resource].append(1)
+
+            # Select exactly one presence variable.
+            self.model.Add(sum(all_bool_vars) == 1)
+        else:
+            self.intervals_per_resources[resource].append(interval)
+            self.presences[(job_id, task_id, 0)] = 1
+            # Last key part is always 1 because this is the only one alternative and it will be
+            # chosen by the solver (hopefully)
+            self.machine_presences[job_id, task_id, 0, 1] = resource
+            # We take default task duration from the jobs list
+            self.durations[job_id, task_id, 0, 1] = self.jobs[job_id]['tasks'][task_id][1]
+            # TODO: move to priority plugin and set priority to the real job priority
+            # self.priorities[resource][job_priority].append((l_start, bool_var))
+            self.priorities[resource][1].append((start, 1))
+
+            self.machine_demands[resource].append(1)
+
+        self.job_ends.append(previous_end)
+
+    @staticmethod
+    def _calculate_ranges(ranges) -> Dict:
         spacing_range = {}
         non_pacing_range = {}
         range_count = 0
@@ -63,23 +170,40 @@ class Plugin(BasePlugin):
         }
 
     # [FIXME] find a way to get "ranges"
-    # def _calculate_duration_buckets(self, task):
-    #     machine = task[0]
-    #     duration_time = task[1]
+    def _calculate_duration_buckets(self, job_id, task_id, task):
+        """
+        Calculates the duration buckets for a task given resource time table
+        :param task: Tuple (resource, number of time chunks for task to process)
+        :return: Dictionary of a possible task length depending on the resource timetable
+        """
+        resource = task[0]
+        duration_time = task[1]
+        ranges = self.resource_availability_periods[resource]
+        non_pacing_ranges = self.resource_non_pacing_ranges[resource]
+        range_count = self.range_count[resource]
 
-    #     for range_id, rang in enumerate(ranges):
-    #         for i in range(rang[0], rang[1]):
-    #             sum_pacing = 0
-    #             if (i + duration_time + self._warmups[machine] + self._shutdowns[machine]) <= rang[1]:
-    #                 self.duration_buckets[duration_time + self._warmups[machine] + self._shutdowns[machine]].append(i)
-    #                 sum_pacing = 0
-    #             else:
-    #                 remaining = duration_time + self._warmups[machine] + self._shutdowns[machine] - (rang[1] - i)
-    #                 for j in range((range_id + 1), range_count + 1):
-    #                     if remaining <= ranges[j][1] - ranges[j][0]:
-    #                         for z in range(range_id, j):
-    #                             sum_pacing = sum_pacing + self._shutdowns[machine] + self.resource_non_pacing_ranges[z + 1] + self._warmups[machine]
-    #                         self.duration_buckets[duration_time + sum_pacing].append(i)
-    #                         break
-    #                     else:
-    #                         remaining = remaining - (ranges[j][1] - ranges[j][0])
+        for range_id, rang in enumerate(ranges):
+            for i in range(rang[0], rang[1]):
+                sum_pacing = 0
+                if (i + duration_time + self._warmups[resource] + self._shutdowns[resource]) <= rang[1]:
+                    self.duration_buckets[job_id, task_id][
+                        duration_time + self._warmups[resource] + self._shutdowns[resource]].append(i)
+                    sum_pacing = 0
+                else:
+                    remaining = duration_time + self._warmups[resource] + self._shutdowns[resource] - (rang[1] - i)
+                    for j in range((range_id + 1), range_count + 1):
+                        if remaining <= ranges[j][1] - ranges[j][0]:
+                            for z in range(range_id, j):
+                                sum_pacing = (sum_pacing + self._shutdowns[resource] + non_pacing_ranges[z + 1] +
+                                              self._warmups[resource])
+                            self.duration_buckets[job_id, task_id][duration_time + sum_pacing].append(i)
+                            break
+                        else:
+                            remaining = remaining - (ranges[j][1] - ranges[j][0])
+
+        max_duration = duration_time
+
+        for l_duration, values in self.duration_buckets[job_id, task_id].items():
+            if l_duration > max_duration:
+                max_duration = l_duration
+        self.max_duration[job_id, task_id] = max_duration

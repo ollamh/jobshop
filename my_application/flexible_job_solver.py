@@ -15,6 +15,7 @@ from common import utils
 # plugin system
 from my_application.plugins.capacity import Plugin as CapacityPlugin
 from my_application.plugins.resource_calendar import Plugin as ResourceCalendarPlugin
+from my_application.plugins.priority import Plugin as PriorityPlugin
 
 # dev
 import logging
@@ -33,15 +34,17 @@ CONFIGURATION = {
 }
 
 
-class FlexibleJobShop(CapacityPlugin, ResourceCalendarPlugin):
+class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
 
-    tick = 6  # 10 minutes
+    tick = 60  # in minutes TODO: Set to 10 minutes after test ends
 
     def __init__(self, configuration, jobs, *args, **kwargs):
         self.configuration = configuration.copy()
         self.jobs = jobs
         self.resources = self.configuration['resources']
         self.horizon = self._find_horizon()
+        self.model = cp_model.CpModel()
+        self.solver = cp_model.CpSolver()
         super(FlexibleJobShop, self).__init__(configuration, jobs, *args, **kwargs)
         # self._durations = {}
         # self._job_ends = []
@@ -64,23 +67,29 @@ class FlexibleJobShop(CapacityPlugin, ResourceCalendarPlugin):
     def prepare_data(self):
         super(FlexibleJobShop, self).prepare_data()
 
-
     def apply_constraints(self):
         super(FlexibleJobShop, self).apply_constraints()
 
-
     def set_objective(self):
         # Makespan objective
-        makespan = self._model.NewIntVar(0, self._horizon, 'makespan')
-        self._model.AddMaxEquality(makespan, self._job_ends)
-        self._model.Minimize(makespan)
+        # TODO: May be a different objective, let's consider it as another mixin method
+        makespan = self.model.NewIntVar(0, self.horizon, 'makespan')
+        self.model.AddMaxEquality(makespan, self.job_ends)
+        self.model.Minimize(makespan)
         # .....
 
-
     def run_solver(self):
-        # simply does what the name say
-        pass
+        # solver.parameters.search_branching = cp_model.FIXED_SEARCH
+        # TODO: Add parameters as a part of an input
+        self.solver.parameters.num_search_workers = 2
+        self.solver.parameters.max_time_in_seconds = 60
+        solution_printer = SolutionPrinter()
+        status = self.solver.SolveWithSolutionCallback(self.model, solution_printer)
 
+        if status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
+            _logger.error(f'{self.solver.ResponseStats()}')
+            return False
+        return True
 
     def prepare_output(self):
         # solver result to solution object
@@ -96,7 +105,7 @@ class FlexibleJobShop(CapacityPlugin, ResourceCalendarPlugin):
         plotter_solution = []  # was plotter_solution = Solution()
 
         for job_id in self._all_jobs:
-            for task_id in range(len(jobs[job_id]['tasks'])):
+            for task_id in range(len(self.jobs[job_id]['tasks'])):
                 start_value = solver.Value(starts[(job_id, task_id)])
                 machine = -1
                 duration = -1
