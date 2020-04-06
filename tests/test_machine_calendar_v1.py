@@ -98,3 +98,32 @@ class MachineCalendarTest(TestCase):
             (2, 0): AssignedTaskType(machine='GF', start=14, duration=15, end=29),
             (3, 0): AssignedTaskType(machine='GF', start=0, duration=17, end=17)
         })
+
+    def test_new_code(self):
+        jobs = [
+            {"tasks": [('GF', 14)], "priority": 1},
+            {"tasks": [('GF', 13)], "priority": 1},
+            {"tasks": [('GF', 15)], "priority": 1},
+            {"tasks": [('GF', 17)], "priority": 1}
+        ]
+        ranges = [(15, 19),
+              (20, 24),
+              (39, 43),
+              (44, 48),
+              (63, 67),
+              (68, 72),
+              (87, 91),
+              (92, 95),
+              (159, 163),
+              (164, 168)]
+        capacity = {'GF': 2}
+        warmups = {'GF': 0, 'BN': 0}
+        shutdowns = {'GF': 0, 'BN': 0}
+        result, plotter_result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups,
+                                                  shutdowns=shutdowns)
+        self.assertDictEqual(result, {
+            (0, 0): AssignedTaskType(machine='GF', start=47, duration=46, end=93),
+            (1, 0): AssignedTaskType(machine='GF', start=64, duration=30, end=94),
+            (2, 0): AssignedTaskType(machine='GF', start=15, duration=32, end=47),
+            (3, 0): AssignedTaskType(machine='GF', start=15, duration=49, end=64)
+        })

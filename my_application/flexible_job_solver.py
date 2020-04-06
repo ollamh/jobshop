@@ -9,6 +9,7 @@ import collections
 
 # local imports
 from common.printer import SolutionPrinter
+from common.solvers.flexible_job_shop import Solution
 from common.plotter import Plotter
 from common import utils
 
@@ -28,7 +29,7 @@ TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, sel
 
 CONFIGURATION = {
     'resources': ['GF', 'BN', 'BV'],
-    'capacity': {'GF': 2},
+    'capacity': {'GF': 1},
     'warmups': {'GF': 0, 'BN': 0},
     'shutdowns': {'GF': 0, 'BN': 0}
 }
@@ -45,6 +46,7 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.horizon = self._find_horizon()
         self.model = cp_model.CpModel()
         self.solver = cp_model.CpSolver()
+        self.status = None
         super(FlexibleJobShop, self).__init__(configuration, jobs, *args, **kwargs)
         # self._durations = {}
         # self._job_ends = []
@@ -84,9 +86,9 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.solver.parameters.num_search_workers = 2
         self.solver.parameters.max_time_in_seconds = 60
         solution_printer = SolutionPrinter()
-        status = self.solver.SolveWithSolutionCallback(self.model, solution_printer)
+        self.status = self.solver.SolveWithSolutionCallback(self.model, solution_printer)
 
-        if status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
+        if self.status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
             _logger.error(f'{self.solver.ResponseStats()}')
             return False
         return True
@@ -94,17 +96,17 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
     def prepare_output(self):
         # solver result to solution object
 
-        solver = self._solver
-        starts = self._starts
-        presences = self._presences
-        machine_presences = self._machine_presences
-        durations = self._durations
-        status = self._status
+        solver = self.solver
+        starts = self.starts
+        presences = self.presences
+        machine_presences = self.machine_presences
+        durations = self.durations
+        status = self.status
 
         solution = {}
-        plotter_solution = []  # was plotter_solution = Solution()
+        plotter_solution = Solution()
 
-        for job_id in self._all_jobs:
+        for job_id, job in enumerate(self.jobs):
             for task_id in range(len(self.jobs[job_id]['tasks'])):
                 start_value = solver.Value(starts[(job_id, task_id)])
                 machine = -1
@@ -137,8 +139,8 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         print('  - branches  : %i' % solver.NumBranches())
         print('  - wall time : %f s' % solver.WallTime())
 
-        self._solution = solution
-        self._plotter_solution = plotter_solution
+        self.solution = solution
+        self.plotter_solution = plotter_solution
 
 
     def print_plotter(self):

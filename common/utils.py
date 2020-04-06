@@ -22,12 +22,12 @@ def convert_to_date(date_string):
     return datetime.strptime(date_string, '%Y-%m-%d')
 
 
-def convert_date_to_period(start_date, date, tick=10):
+def convert_date_to_period(start_date, date, tick=60):
     """
     Convert date into a planning period
     :param start_date: Reference date of planning period start
     :param date: The date
-    :param tick: a planning period unit (default is 10 minutes)
+    :param tick: a planning period unit (default is 60 minutes)
     :return: Number of planning period units between start date and date
     """
     tick = timedelta(minutes=tick)
@@ -93,15 +93,13 @@ def get_recurrent_schedule(start_date, schedule, days=7):
 
 
 def get_resource_schedule(start_date, department, schedules, days=7, tick=None, extra=None, breaks=None):
-    tick = tick or 10
+    tick = tick or 60
     if not department in schedules:
         return []
     results = []
     department_schedule = get_recurrent_schedule(start_date, schedules[department], days=days)
-
     for period_start_date, period_length in department_schedule:
         converted_period_start = convert_date_to_period(start_date, period_start_date, tick=tick)
-        # TODO: Look into this issue - the tick is not a right thing here
         converted_period_end = converted_period_start + period_length * 60 // tick
         logger.debug(f'Got converted period for {start_date} and {period_start_date}:'
                      f' {converted_period_start} - {converted_period_end}')
@@ -117,12 +115,12 @@ def get_resource_schedule(start_date, department, schedules, days=7, tick=None, 
 def combine_ranges(ranges: List) -> List:
     """
     Combines the list of tuples according to the rule
-    [(0, 2), (3, 5), (5, 7), (7, 10)] -> [(0, 2), (3, 10)]
+    [(0, 2), (3, 5), (5, 7), (7, 10), (12, 14)] -> [(0, 2), (3, 10), (12, 14)]
     :param ranges: List of tuples
     :return: List of tuples
     """
-    if not ranges:
-        return []
+    if not ranges or len(ranges) == 1:
+        return ranges
     ranges = ranges.copy()
     output = []
     candidate = None
@@ -133,7 +131,7 @@ def combine_ranges(ranges: List) -> List:
             range = candidate
         else:
             output.append(range)
-            range = next_range
+            range = candidate = next_range
     if candidate:
         output.append(candidate)
     return output

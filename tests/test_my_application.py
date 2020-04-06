@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from my_application.flexible_job_solver import FlexibleJobShop
+from my_application.flexible_job_solver import FlexibleJobShop, AssignedTaskType
 
 
 class MyApplicationTest(TestCase):
@@ -67,3 +67,10 @@ class MyApplicationTest(TestCase):
         fjs.prepare_data()
         fjs.apply_constraints()
         fjs.run_solver()
+        fjs.prepare_output()
+        self.assertDictEqual(fjs.solution,  {
+            (0, 0): AssignedTaskType(machine='GF', start=47, duration=46, end=93),
+            (1, 0): AssignedTaskType(machine='GF', start=64, duration=30, end=94),
+            (2, 0): AssignedTaskType(machine='GF', start=15, duration=32, end=47),
+            (3, 0): AssignedTaskType(machine='GF', start=15, duration=49, end=64)
+        })

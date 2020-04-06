@@ -19,7 +19,7 @@ class Plugin(BasePlugin):
         self._warmups = self.configuration.get('warmups') or collections.defaultdict(lambda: 0)
         self._shutdowns = self.configuration.get('shutdowns') or collections.defaultdict(lambda: 0)
         # TODO: Check how we calculate horizon in days
-        self._horizon_days = self.horizon * 60 // self.tick // 24 + 1
+        self._horizon_days = 7 # self.horizon * 60 // self.tick // 24 + 1
         self._start_date = datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.

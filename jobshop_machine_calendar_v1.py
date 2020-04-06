@@ -242,7 +242,7 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
 
     if status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
         print(f'{solver.ResponseStats()}')
-        return
+        return None, None
 
     # Print final solution.
     solution = {}
@@ -285,26 +285,26 @@ def flexible_jobshop(jobs=None, ranges=None, capacity=None, warmups=None, shutdo
 # flexible_jobshop(capacity={'GF': 1}, jobs=[[('GF', 12)], [('GF', 13)]], ranges=[(0, 11), (15, 35)])
 
 
-import random
+# import random
 
 # jobs = []
 # for i in range(5):
 #     jobs.append({"tasks": [('GF', random.randint(1, 10)), ('BN', random.randint(1, 10))], "priority": random.randint(1, 2)})
 # jobs = [[('GF', 6)], [('GF', 8)], [('GF', 3)], [('GF', 1)], [('GF', 10)], [('GF', 10)], [('GF', 8)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 4)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 5)], [('GF', 9)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 9)], [('GF', 8)], [('GF', 5)], [('GF', 10)], [('GF', 1)], [('GF', 7)], [('GF', 1)], [('GF', 7)], [('GF', 8)], [('GF', 9)], [('GF', 6)], [('GF', 6)], [('GF', 2)], [('GF', 6)], [('GF', 8)], [('GF', 1)], [('GF', 5)], [('GF', 4)], [('GF', 1)], [('GF', 10)], [('GF', 9)], [('GF', 5)], [('GF', 6)], [('GF', 9)], [('GF', 6)], [('GF', 9)], [('GF', 4)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 8)], [('GF', 5)], [('GF', 1)], [('GF', 5)], [('GF', 2)], [('GF', 6)], [('GF', 3)], [('GF', 6)], [('GF', 8)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 8)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 9)], [('GF', 1)], [('GF', 8)], [('GF', 5)], [('GF', 5)], [('GF', 10)], [('GF', 8)], [('GF', 6)], [('GF', 9)], [('GF', 5)], [('GF', 3)], [('GF', 2)], [('GF', 7)], [('GF', 3)], [('GF', 8)], [('GF', 3)], [('GF', 4)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 5)], [('GF', 1)], [('GF', 7)], [('GF', 10)], [('GF', 10)], [('GF', 3)], [('GF', 4)], [('GF', 8)], [('GF', 7)], [('GF', 7)], [('GF', 4)], [('GF', 1)], [('GF', 8)], [('GF', 4)], [('GF', 2)], [('GF', 7)], [('GF', 10)], [('GF', 9)], [('GF', 3)], [('GF', 5)], [('GF', 3)], [('GF', 6)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 10)], [('GF', 7)], [('GF', 4)], [('GF', 6)], [('GF', 5)], [('GF', 4)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 3)], [('GF', 5)], [('GF', 9)], [('GF', 2)], [('GF', 2)], [('GF', 5)], [('GF', 3)], [('GF', 9)], [('GF', 4)], [('GF', 4)], [('GF', 8)], [('GF', 4)], [('GF', 8)], [('GF', 2)], [('GF', 5)], [('GF', 1)], [('GF', 4)], [('GF', 3)], [('GF', 3)], [('GF', 3)], [('GF', 2)], [('GF', 1)], [('GF', 9)], [('GF', 5)], [('GF', 2)], [('GF', 9)], [('GF', 7)], [('GF', 10)], [('GF', 7)], [('GF', 7)], [('GF', 5)], [('GF', 5)], [('GF', 7)], [('GF', 3)], [('GF', 6)], [('GF', 10)], [('GF', 6)], [('GF', 8)], [('GF', 7)], [('GF', 9)], [('GF', 7)], [('GF', 2)], [('GF', 3)], [('GF', 8)], [('GF', 9)], [('GF', 2)], [('GF', 9)], [('GF', 6)], [('GF', 7)], [('GF', 3)], [('GF', 10)], [('GF', 1)], [('GF', 8)], [('GF', 7)], [('GF', 6)], [('GF', 4)], [('GF', 3)], [('GF', 8)], [('GF', 8)], [('GF', 5)], [('GF', 6)]]
-jobs = [
-    {'tasks': [('GF', 6), ('BN', 16)], 'priority': 2},
-    {'tasks': [('GF', 9), ('BN', 8)], 'priority': 1},
-    {'tasks': [('GF', 1), ('BN', 2)], 'priority': 1},
-    {'tasks': [('GF', 9), ('BN', 5)], 'priority': 1},
-    {'tasks': [('GF', 2), ('BN', 10)], 'priority': 2}
-]
+# jobs = [
+#     {'tasks': [('GF', 6), ('BN', 16)], 'priority': 2},
+#     {'tasks': [('GF', 9), ('BN', 8)], 'priority': 1},
+#     {'tasks': [('GF', 1), ('BN', 2)], 'priority': 1},
+#     {'tasks': [('GF', 9), ('BN', 5)], 'priority': 1},
+#     {'tasks': [('GF', 2), ('BN', 10)], 'priority': 2}
+# ]
+# # print(jobs)
+# capacity = {'GF': 1, 'BN': 2}
+# ranges = [(0, 100), (150, 170), (200, 500), (600, 6000)]
+# # ranges = [(0, 100), (200, 500), (600, 1000), (1200, 1500), (1700, 4000)]
+# warmups = {'GF': 0, 'BN': 0}
+# shutdowns = {'GF': 0, 'BN': 0}
 # print(jobs)
-capacity = {'GF': 1, 'BN': 2}
-ranges = [(0, 100), (150, 170), (200, 500), (600, 6000)]
-# ranges = [(0, 100), (200, 500), (600, 1000), (1200, 1500), (1700, 4000)]
-warmups = {'GF': 0, 'BN': 0}
-shutdowns = {'GF': 0, 'BN': 0}
-print(jobs)
-result, plotter_solution = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns, max_time_in_seconds=60)
-plotter = Plotter(plotter_solution)
-plotter.plot()
+# result, plotter_solution = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups, shutdowns=shutdowns, max_time_in_seconds=60)
+# plotter = Plotter(plotter_solution)
+# plotter.plot()
