@@ -19,7 +19,7 @@ class Plugin(BasePlugin):
         self._warmups = self.configuration.get('warmups') or collections.defaultdict(lambda: 0)
         self._shutdowns = self.configuration.get('shutdowns') or collections.defaultdict(lambda: 0)
         # TODO: Check how we calculate horizon in days
-        self._horizon_days = 7 # self.horizon * 60 // self.tick // 24 + 1
+        self._horizon_days = 7  # self.horizon * 60 // self.tick // 24 + 1
         self._start_date = datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
@@ -43,6 +43,12 @@ class Plugin(BasePlugin):
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource] = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar, tick=self.tick, days=self._horizon_days)
+
+            # [!] for debug only
+            if self.configuration.get('force_ranges', False):
+                self.resource_availability_periods[resource] = self.configuration['force_ranges']
+            # [!] for debug only
+
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
             self.resource_pacing_ranges[resource] = res['spacing_range']

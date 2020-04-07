@@ -121,9 +121,19 @@ class MachineCalendarTest(TestCase):
         shutdowns = {'GF': 0, 'BN': 0}
         result, plotter_result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups,
                                                   shutdowns=shutdowns)
+
+        # [!] multiple solutions available - works 50% of the time
         self.assertDictEqual(result, {
             (0, 0): AssignedTaskType(machine='GF', start=47, duration=46, end=93),
             (1, 0): AssignedTaskType(machine='GF', start=64, duration=30, end=94),
             (2, 0): AssignedTaskType(machine='GF', start=15, duration=32, end=47),
             (3, 0): AssignedTaskType(machine='GF', start=15, duration=49, end=64)
         })
+
+        # with priority 3-2-2-1
+        # self.assertDictEqual(result, {
+        #     (0, 0): AssignedTaskType(machine='GF', start=15, duration=31, end=46),
+        #     (1, 0): AssignedTaskType(machine='GF', start=66, duration=94, end=160),
+        #     (2, 0): AssignedTaskType(machine='GF', start=16, duration=32, end=48),
+        #     (3, 0): AssignedTaskType(machine='GF', start=46, duration=49, end=95)
+        # })
