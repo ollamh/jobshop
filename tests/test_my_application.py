@@ -72,6 +72,7 @@ class MyApplicationTest(TestCase):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.prepare_data()
         fjs.apply_constraints()
+        fjs.set_objective()
         fjs.run_solver()
         fjs.prepare_output()
 

@@ -54,6 +54,7 @@ class Plugin(BasePlugin):
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
+        super(Plugin, self).__init__(*args, **kwargs)
 
     def prepare_data(self):
         for job_id, job in enumerate(self.jobs):
@@ -61,6 +62,7 @@ class Plugin(BasePlugin):
             previous_end = None
             for task_id, task in enumerate(job['tasks']):
                 self._calculate_duration_buckets(job_id, task_id, task)
+        super(Plugin, self).prepare_data()
 
     def apply_constraints(self):
         for job_id, job in enumerate(self.jobs):
@@ -68,6 +70,7 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(job_id, task_id, task, previous_end)
+        super(Plugin, self).apply_constraints()
 
     def _make_constraints(self, job_id, task_id, task, previous_end):
         resource, duration_time = task
