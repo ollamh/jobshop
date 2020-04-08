@@ -18,9 +18,7 @@ class Plugin(BasePlugin):
         self._resource_calendar = self.configuration['resource_calendar']
         self._warmups = self.configuration.get('warmups') or collections.defaultdict(lambda: 0)
         self._shutdowns = self.configuration.get('shutdowns') or collections.defaultdict(lambda: 0)
-        # TODO: Check how we calculate horizon in days
-        self._horizon_days = 7  # self.horizon * 60 // self.tick // 24 + 1
-        self._start_date = datetime.now()
+        self._start_date = self.configuration['resource_calendar_start'] or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
         self.intervals_per_resources = collections.defaultdict(list)
@@ -42,19 +40,30 @@ class Plugin(BasePlugin):
 
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource] = get_resource_schedule(
-                self._start_date, resource, self._resource_calendar, tick=self.tick, days=self._horizon_days)
+                self._start_date, resource, self._resource_calendar,
+                tick=self.tick, hours=self.horizon_per_resource[resource])
 
-            # [!] for debug only
-            if self.configuration.get('force_ranges', False):
-                self.resource_availability_periods[resource] = self.configuration['force_ranges']
-            # [!] for debug only
+            # # [!] for debug only
+            # if self.configuration.get('force_ranges', False):
+            #     self.resource_availability_periods[resource] = self.configuration['force_ranges']
+            # # [!] for debug only
 
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
+        # Recalculate horizon using resource calendar
+        self.horizon = self.calculate_horizon()
         super(Plugin, self).__init__(*args, **kwargs)
+
+    def calculate_horizon(self):
+        horizon = 0
+        for availability_periods in self.resource_availability_periods.values():
+            max_resource_horizon = availability_periods[-1][1]
+            if max_resource_horizon > horizon:
+                horizon = max_resource_horizon
+        return horizon
 
     def prepare_data(self):
         for job_id, job in enumerate(self.jobs):

@@ -76,8 +76,8 @@ def get_breaks(schedules):
 def get_recurrent_schedule(start_date, schedule, days=7):
     """
     Creates a kwargs set for dateutil rrule initialization by given availability schedule per department
-    :param schedule: List of {<dayofweek>: [(<work start>, <work end>), ...]
-    :return: Dict of <dayofweek>: (kwargs, [(<work start>, <work end>), ...])
+    :param schedule: Dict of {<dayofweek>: [(<work start>, <work end>), ...]
+    :return: List of tuples (start of working period datetime, period duration)
     """
     res = []
     for dayofweek, periods in schedule.items():
@@ -92,12 +92,45 @@ def get_recurrent_schedule(start_date, schedule, days=7):
     return res
 
 
-def get_resource_schedule(start_date, department, schedules, days=7, tick=None, extra=None, breaks=None):
+def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours: int) -> List:
+    """
+    Generates list of datetimes from resource recurrent schedule. Will continue processing till reach number of hours
+    required.
+    :param start_date: Datetime to start from
+    :param schedule: Dict of {<dayofweek>: [(<work start>, <work end>), ...]
+    :param hours: Number of hours to cover with the schedule
+    :return: List of tuples (start of working period datetime, period duration)
+    """
+    res = []
+    hours_counter = 0
+    gen = iter(rrule.rrule(freq=rrule.DAILY, dtstart=start_date.date()))
+    while True:
+        next_day = next(gen)
+        periods = schedule.get(str(next_day.weekday()))
+        logger.debug(f'Periods {periods}')
+        if not periods:
+            continue
+        for st, fi in periods:
+            length = fi - st
+            period_hours = int(math.floor(st))
+            minutes = int((st - period_hours) * 60)
+            res.append((datetime(next_day.year, next_day.month, next_day.day, period_hours, minutes, 0), length))
+            hours_counter += length
+            logger.debug(f"Hours counter/Hours to reach{hours_counter}/{hours}")
+        if hours_counter >= hours:
+            break
+    return res
+
+
+def get_resource_schedule(start_date, department, schedules, days=7, tick=None, hours=None, extra=None, breaks=None):
     tick = tick or 60
     if not department in schedules:
         return []
     results = []
-    department_schedule = get_recurrent_schedule(start_date, schedules[department], days=days)
+    if hours:
+        department_schedule = get_recurrent_schedule_by_hours(start_date, schedules[department], hours)
+    else:
+        department_schedule = get_recurrent_schedule(start_date, schedules[department], days=days)
     for period_start_date, period_length in department_schedule:
         converted_period_start = convert_date_to_period(start_date, period_start_date, tick=tick)
         converted_period_end = converted_period_start + period_length * 60 // tick

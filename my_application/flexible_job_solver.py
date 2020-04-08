@@ -43,7 +43,7 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.configuration = configuration.copy()
         self.jobs = jobs
         self.resources = self.configuration['resources']
-        self.horizon = self._find_horizon()
+        self.horizon_per_resource = self._find_horizon_per_resource()
         self.model = cp_model.CpModel()
         self.solver = cp_model.CpSolver()
         self.status = None
@@ -63,9 +63,7 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         # self._num_jobs = len(jobs)
         # self._all_jobs = range(self._num_jobs)
 
-
     # ########## main methods ##########
-
     def prepare_data(self):
         super(FlexibleJobShop, self).prepare_data()
 
@@ -142,7 +140,6 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.solution = solution
         self.plotter_solution = plotter_solution
 
-
     def print_plotter(self):
         # solution object to plotter object, then plot
 
@@ -152,41 +149,16 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         plotter = Plotter(self._plotter_solution)
         plotter.plot()
 
-
     # ########## under-the-hood methods ##########
-
-    def _find_horizon(self):
-        # get final time as jobs are run in series
-        horizon = 0
+    def _find_horizon_per_resource(self) -> dict:
+        """
+        Get total number of hours of work required from the resource
+        :return: Dict
+        """
+        horizon = collections.defaultdict(lambda: 0)
 
         for job in self.jobs:
-            max_task_duration = 0
-            for (resource, task_duration) in job['tasks']:
-                max_task_duration = max(max_task_duration, task_duration)
-            horizon += max_task_duration
+            for resource, task_duration in job['tasks']:
+                horizon[resource] += task_duration
 
         return horizon
-
-#
-# if __name__ == "__main__":
-#     # execute only if run as a script
-#
-#     # jobs = {
-#     #     'job0': [[(216, 'G')], [(18, 'BN')], [(9, 'T1')], [(4, 'T2')], [(6, 'PK')]],
-#     #     'job1': [[(216, 'G')], [(8, 'BV')], [(9, 'T2')], [(2, 'PK')]],
-#     #     'job2': [[(216, 'G')], [(9, 'BN')], [(9, 'T2')], [(3, 'T1')], [(2, 'PK')]]
-#     # }
-#
-#     fjs = FlexibleJobShop(CONFIGURATION, [
-#             {"tasks": [('GF', 14)], "priority": 3},
-#             {"tasks": [('GF', 13)], "priority": 2},
-#             {"tasks": [('GF', 15)], "priority": 2},
-#             {"tasks": [('GF', 17)], "priority": 1}
-#         ])
-#
-#     fjs.prepare_data()
-#     fjs.apply_constraints()
-#
-#     # fjs.run_solver()
-#     # fjs.prepare_output()
-#     # fjs.print_plotter()
