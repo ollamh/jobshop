@@ -75,18 +75,11 @@ class MyApplicationTest(TestCase):
         fjs.set_objective()
         fjs.run_solver()
         fjs.prepare_output()
-
-        self.assertDictEqual(fjs.solution, {
-            (0, 0): AssignedTaskType(machine='GF', start=41, duration=46, end=87),
-            (1, 0): AssignedTaskType(machine='GF', start=9, duration=30, end=39),
-            (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
-            (3, 0): AssignedTaskType(machine='GF', start=39, duration=49, end=88)
-        })
+        self.assertEqual(fjs.solver.ObjectiveValue(), 88.0)
 
     def test_capacity_one(self):
         self.configuration.update({
-            'capacity': {'GF': 1},
-            'horizon_days': 10
+            'capacity': {'GF': 1}
         })
 
         fjs = FlexibleJobShop(self.configuration, self.jobs)
@@ -102,3 +95,11 @@ class MyApplicationTest(TestCase):
             (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
             (3, 0): AssignedTaskType(machine='GF', start=87, duration=98, end=185)
         })
+
+        output = fjs.convert_solution()
+        self.assertDictEqual(output, {
+            (0, 0): {'start_date': datetime(2020, 4, 7, 17, 0), 'end_date': datetime(2020, 4, 9, 15, 0)},
+            (1, 0): {'start_date': datetime(2020, 4, 13, 17, 0), 'end_date': datetime(2020, 4, 15, 13, 0)},
+            (2, 0): {'start_date': datetime(2020, 4, 6, 9, 0), 'end_date': datetime(2020, 4, 7, 17, 0)},
+            (3, 0): {'start_date': datetime(2020, 4, 9, 15, 0), 'end_date': datetime(2020, 4, 13, 17, 0)}}
+        )

@@ -1,6 +1,6 @@
 import collections
 from typing import Dict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
@@ -225,3 +225,12 @@ class Plugin(BasePlugin):
             if l_duration > max_duration:
                 max_duration = l_duration
         self.max_duration[job_id, task_id] = max_duration
+
+    def convert_solution(self):
+        output = {}
+        for key, value in self.solution.items():
+            output[key] = {
+                'start_date': self._start_date + timedelta(hours=value.start),
+                'end_date': self._start_date + timedelta(hours=value.end)
+            }
+        return output
