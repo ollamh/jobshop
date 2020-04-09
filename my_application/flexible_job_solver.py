@@ -127,6 +127,7 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
                         )
                         plotter_solution.append(
                             job_id,
+                            job.get('priority') or 1,
                             TaskSolution(task_id, start_value, selected, machine, duration)
                         )
 
@@ -143,10 +144,10 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
     def print_plotter(self):
         # solution object to plotter object, then plot
 
-        if not self._plotter_solution:
+        if not self.plotter_solution:
             return False
 
-        plotter = Plotter(self._plotter_solution)
+        plotter = Plotter(self.plotter_solution)
         plotter.plot()
 
     # ########## under-the-hood methods ##########

@@ -30,6 +30,9 @@ class Plugin(BasePlugin):
         self.machine_demands = collections.defaultdict(list)
         # TODO: Move to the priority plugin
         self.priorities = collections.defaultdict(lambda: collections.defaultdict(list))
+        self.job_priority = {}
+        for job_id, job in enumerate(self.jobs):
+            self.job_priority[job_id] = job.get('priority') or 1
 
         self.resource_availability_periods = collections.defaultdict(list)
         self.resource_pacing_ranges = collections.defaultdict(list)
@@ -57,7 +60,7 @@ class Plugin(BasePlugin):
         self.horizon = self.calculate_horizon()
         super(Plugin, self).__init__(*args, **kwargs)
 
-    def calculate_horizon(self):
+    def calculate_horizon(self) -> int:
         horizon = 0
         for availability_periods in self.resource_availability_periods.values():
             max_resource_horizon = availability_periods[-1][1]
@@ -73,15 +76,47 @@ class Plugin(BasePlugin):
                 self._calculate_duration_buckets(job_id, task_id, task)
         super(Plugin, self).prepare_data()
 
-    def apply_constraints(self):
+    def apply_constraints(self) -> None:
         for job_id, job in enumerate(self.jobs):
             previous_end = None
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(job_id, task_id, task, previous_end)
+        self._make_priority_constraints()
         super(Plugin, self).apply_constraints()
 
-    def _make_constraints(self, job_id, task_id, task, previous_end):
+    def _make_priority_constraints(self) -> None:
+        """
+        Since we have a strong relation between resource calendar and priority, we had to
+        integrate those two entities
+        :return: None
+        """
+        for machine_id, machine_priorities in self.priorities.items():
+            # XXX: We sort priority as reverse, but in fact we consider the priority '1' is most important.
+            # Otherwise the model.Add(lesser priority start > bigger priority start) should have an opposite sign '<'
+            # which doesn't make sense
+            machine_priority_keys = sorted(machine_priorities.keys(), reverse=True)
+            for j, machine_priority in enumerate(machine_priority_keys):
+                try:
+                    lesser_priority_starts = self.priorities[machine_id][machine_priority - 1]
+                    current_priority_starts = self.priorities[machine_id][machine_priority]
+                except KeyError:
+                    continue
+                else:
+                    # XXX: Find another way to check intersection of two intervals other than their domain values
+                    for current_priority_start, current_presence in current_priority_starts:
+                        for lesser_priority_start, lesser_presence in lesser_priority_starts:
+                            current_priority_domain = cp_model.Domain.FromIntervals(
+                                list(zip(current_priority_start.Proto().domain[::2],
+                                         current_priority_start.Proto().domain[1::2])))
+                            lesser_priority_domain = cp_model.Domain.FromIntervals(
+                                list(zip(lesser_priority_start.Proto().domain[::2],
+                                         lesser_priority_start.Proto().domain[1::2])))
+                            if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
+                                self.model.Add(lesser_priority_start > current_priority_start).OnlyEnforceIf(
+                                    [current_presence, lesser_presence])
+
+    def _make_constraints(self, job_id, task_id, task, previous_end) -> None:
         resource, duration_time = task
         start_times = self.start_times[resource]
         # Create main interval for the task.
@@ -137,9 +172,7 @@ class Plugin(BasePlugin):
                 self.intervals_per_resources[resource].append(l_interval)
                 self.machine_presences[job_id, task_id, i, bool_var] = resource
                 self.durations[job_id, task_id, i, bool_var] = l_duration
-                # TODO: Move to priority plugin
-                # self.priorities[resource][job_priority].append((l_start, bool_var))
-                self.priorities[resource][1].append((l_start, bool_var))
+                self.priorities[resource][self.job_priority[job_id]].append((l_start, bool_var))
 
                 # Store the presences for the solution.
                 self.presences[(job_id, task_id, i)] = bool_var
@@ -156,9 +189,7 @@ class Plugin(BasePlugin):
             self.machine_presences[job_id, task_id, 0, 1] = resource
             # We take default task duration from the jobs list
             self.durations[job_id, task_id, 0, 1] = self.jobs[job_id]['tasks'][task_id][1]
-            # TODO: move to priority plugin and set priority to the real job priority
-            # self.priorities[resource][job_priority].append((l_start, bool_var))
-            self.priorities[resource][1].append((start, 1))
+            self.priorities[resource][self.job_priority['job_id']].append((start, 1))
 
             self.machine_demands[resource].append(1)
 

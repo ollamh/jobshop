@@ -21,8 +21,8 @@ class Solution:
     def __init__(self):
         self._internal = collections.defaultdict(list)
 
-    def append(self, key, data):
-        self._internal[key].append(data)
+    def append(self, key, priority, data):
+        self._internal[key, priority].append(data)
 
     def keys(self):
         return self._internal.keys()

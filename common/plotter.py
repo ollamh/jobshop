@@ -12,14 +12,14 @@ class Plotter:
 
     def plot(self):
         colors = 'rgbymc'
-        jobs = self.solution.keys()
+        jobs_priorities = self.solution.keys()
         y_tickslabels = []
-        y_pos = np.arange(len(jobs))
+        y_pos = np.arange(len(jobs_priorities))
         x_max = 0
 
-        for i, job in enumerate(jobs):
-            y_tickslabels.append(job)
-            solution = self.solution[job]
+        for i, job_priority in enumerate(jobs_priorities):
+            y_tickslabels.append(f"{job_priority}")
+            solution = self.solution[job_priority]
             y = y_pos[i]
             for cur in solution:
                 x = cur.start_value
@@ -34,7 +34,7 @@ class Plotter:
                 )
                 self.plt.text(
                     x + (cur.duration - len(str(cur.machine)))/2,
-                    y+1/2, str(cur.machine), fontsize=14, color='black', rotation=0)
+                    y+1/2, f"{cur.machine}", fontsize=14, color='black', rotation=0)
                 x_max = max(x_max, x + cur.duration)
         axes = self.plt.gca()
         axes.set_xlim([0, x_max])

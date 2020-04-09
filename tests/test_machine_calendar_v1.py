@@ -1,5 +1,7 @@
 from unittest import TestCase
 
+from common.plotter import Plotter
+
 from jobshop_machine_calendar_v1 import flexible_jobshop, AssignedTaskType
 
 
@@ -81,17 +83,43 @@ class MachineCalendarTest(TestCase):
 
     def test_priority(self):
         jobs = [
-            {"tasks": [('GF', 14)], "priority": 3},
-            {"tasks": [('GF', 13)], "priority": 2},
-            {"tasks": [('GF', 15)], "priority": 2},
-            {"tasks": [('GF', 17)], "priority": 1}
+            {"tasks": [('GF', 14)], "priority": 3}, # First
+            {"tasks": [('GF', 13)], "priority": 2}, # Two - three
+            {"tasks": [('GF', 15)], "priority": 2}, # Two - three
+            {"tasks": [('GF', 17)], "priority": 1}  # Four
         ]
         capacity = {'GF': 2}
-        ranges = [(0, 70)]
+        ranges = [
+            (9, 13),
+            (14, 18),
+            (33, 37),
+            (38, 42),
+            (57, 61),
+            (62, 66),
+            (81, 85),
+            (86, 90),
+            (105, 109),
+            (110, 113),
+            (177, 181),
+            (182, 186),
+            (201, 205),
+            (206, 210),
+            (225, 229),
+            (230, 234)
+        ]
         warmups = {'GF': 0, 'BN': 0}
         shutdowns = {'GF': 0, 'BN': 0}
         result, plotter_result = flexible_jobshop(jobs=jobs, ranges=ranges, capacity=capacity, warmups=warmups,
                                                   shutdowns=shutdowns)
+        import pudb;pudb.set_trace()
+        plotter = Plotter(plotter_result)
+        plotter.plot()
+        """
+        {(0, 0): AssignedTaskType(machine='GF', start=39, duration=45, end=84),
+         (1, 0): AssignedTaskType(machine='GF', start=9, duration=30, end=39),
+         (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
+         (3, 0): AssignedTaskType(machine='GF', start=41, duration=49, end=90)}
+        """
         self.assertDictEqual(result, {
             (0, 0): AssignedTaskType(machine='GF', start=17, duration=14, end=31),
             (1, 0): AssignedTaskType(machine='GF', start=1, duration=13, end=14),
