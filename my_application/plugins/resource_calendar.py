@@ -28,11 +28,13 @@ class Plugin(BasePlugin):
         self.presences = {}  # indexed by (job_id, task_id, alt_id).
         self.job_ends = []
         self.machine_demands = collections.defaultdict(list)
+        self.task_precedences = collections.defaultdict(list)
         # TODO: Move to the priority plugin
         self.priorities = collections.defaultdict(lambda: collections.defaultdict(list))
         self.job_priority = {}
         for job_id, job in enumerate(self.jobs):
             self.job_priority[job_id] = job.get('priority') or 1
+        self.max_job_priority = max(self.job_priority.values())
 
         self.resource_availability_periods = collections.defaultdict(list)
         self.resource_pacing_ranges = collections.defaultdict(list)
@@ -71,7 +73,13 @@ class Plugin(BasePlugin):
     def prepare_data(self):
         for job_id, job in enumerate(self.jobs):
             _logger.debug(f'Working on the {job_id}')
-            previous_end = None
+            running = job.pop('running', False)
+            if running:
+                # Increase job priority to the global max priority + 1
+                self.job_priority[job_id] = self.max_job_priority + 1
+                job['priority'] = self.job_priority[job_id]
+                # Set first task time of the job to time left
+                job['tasks'][0] = (job['tasks'][0][0], running['time_left'])
             for task_id, task in enumerate(job['tasks']):
                 self._calculate_duration_buckets(job_id, task_id, task)
         super(Plugin, self).prepare_data()
@@ -82,6 +90,7 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(job_id, task_id, task, previous_end)
+        import pudb;pudb.set_trace()
         self._make_priority_constraints()
         super(Plugin, self).apply_constraints()
 
@@ -134,8 +143,8 @@ class Plugin(BasePlugin):
 
         # Add precedence with previous task in the same job.
         # TODO: previous end is always 0..horizon, we have to define it probably as start + duration???
-        if previous_end:
-            self.model.Add(start >= previous_end)
+        # if previous_end:
+        #     self.model.Add(start >= previous_end)
         previous_end = end
         # Create alternative intervals.
         all_bool_vars = []
@@ -143,6 +152,7 @@ class Plugin(BasePlugin):
             # l_duration = alternative task duration
             # values = domain for start times
             # i = enumerate counter of all alternatives
+            local_precendences = []
             for i, (l_duration, values) in enumerate(self.duration_buckets[job_id, task_id].items()):
                 alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
                 hours = cp_model.Domain.FromValues(values)
@@ -179,8 +189,11 @@ class Plugin(BasePlugin):
 
                 self.machine_demands[resource].append(1)
 
+                local_precendences.append((l_start, l_end, bool_var))
+
             # Select exactly one presence variable.
             self.model.Add(sum(all_bool_vars) == 1)
+            self.task_precedences[job_id].append(local_precendences)
         else:
             self.intervals_per_resources[resource].append(interval)
             self.presences[(job_id, task_id, 0)] = 1
@@ -189,11 +202,25 @@ class Plugin(BasePlugin):
             self.machine_presences[job_id, task_id, 0, 1] = resource
             # We take default task duration from the jobs list
             self.durations[job_id, task_id, 0, 1] = self.jobs[job_id]['tasks'][task_id][1]
-            self.priorities[resource][self.job_priority['job_id']].append((start, 1))
+            self.priorities[resource][self.job_priority[job_id]].append((start, 1))
 
             self.machine_demands[resource].append(1)
+            self.task_precedences[job_id].append([(start, end, 1)])
 
         self.job_ends.append(previous_end)
+
+        # Precedences inside a job.
+        try:
+            previous_tasks = self.task_precedences[job_id][task_id - 1]
+            current_tasks = self.task_precedences[job_id][task_id]
+        except IndexError:
+            _logger.debug(f"{job_id}, {task_id} no precedences")
+        else:
+            for current_task in current_tasks:
+                for previous_task in previous_tasks:
+                    self.model.Add(
+                        current_task[0] >= previous_task[1]
+                    ).OnlyEnforceIf([current_task[2], previous_task[2]])
 
     @staticmethod
     def _calculate_ranges(ranges) -> Dict:

@@ -100,6 +100,24 @@ class MyApplicationTest(TestCase):
             (3, 0): AssignedTaskType(machine='GF', start=9, duration=49, end=58)
         })
 
+    def test_priority_capacity_two(self):
+        jobs = [
+            {"tasks": [('GF', 14)], "priority": 2},  # 4
+            {"tasks": [('GF', 13)], "priority": 2},  # 2-3
+            {"tasks": [('GF', 15)], "priority": 2},  # 2-3
+            {"tasks": [('GF', 17)], "priority": 3}   # Goes first
+        ]
+        self.configuration.update({
+            'capacity': {'GF': 2}
+        })
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 88.0)
+
     def test_capacity_one(self):
         self.configuration.update({
             'capacity': {'GF': 1}
@@ -126,3 +144,21 @@ class MyApplicationTest(TestCase):
             (2, 0): {'start_date': datetime(2020, 4, 6, 9, 0), 'end_date': datetime(2020, 4, 7, 17, 0)},
             (3, 0): {'start_date': datetime(2020, 4, 9, 15, 0), 'end_date': datetime(2020, 4, 13, 17, 0)}}
         )
+
+    def test_already_running_task(self):
+        self.configuration.update({
+            'capacity': {'GF': 1}
+        })
+        jobs = [
+            {"tasks": [('GF', 14), ('BN', 20)], "priority": 1, "running": {"time_left": 6}},
+            {"tasks": [('GF', 15)], "priority": 2},
+            {"tasks": [('GF', 17)], "priority": 3}
+        ]
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+        fjs.print_plotter()
+        import pudb;pudb.set_trace()

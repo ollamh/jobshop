@@ -47,6 +47,8 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.model = cp_model.CpModel()
         self.solver = cp_model.CpSolver()
         self.status = None
+        self.plotter_solution = None
+        self.solution = None
         super(FlexibleJobShop, self).__init__(configuration, jobs, *args, **kwargs)
         # self._durations = {}
         # self._job_ends = []
@@ -93,6 +95,8 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
 
     def prepare_output(self):
         # solver result to solution object
+        if self.status not in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
+            return
 
         solver = self.solver
         starts = self.starts
