@@ -122,7 +122,7 @@ def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours:
     return res
 
 
-def get_resource_schedule(start_date, department, schedules, days=7, tick=None, hours=None, extra=None, breaks=None):
+def get_resource_schedule(start_date, department, schedules, days=1, tick=None, hours=None, extra=None, breaks=None):
     tick = tick or 60
     if not department in schedules:
         return []

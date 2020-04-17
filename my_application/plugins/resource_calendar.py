@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from common.utils import get_resource_schedule
+from common.utils import get_resource_schedule, get_recurrent_schedule_by_hours
 
 from .base import BasePlugin
 
@@ -16,8 +16,12 @@ class Plugin(BasePlugin):
 
     def __init__(self, *args, **kwargs):
         self._resource_calendar = self.configuration['resource_calendar']
-        self._warmups = self.configuration.get('warmups') or collections.defaultdict(lambda: 0)
-        self._shutdowns = self.configuration.get('shutdowns') or collections.defaultdict(lambda: 0)
+        self._warmups = collections.defaultdict(lambda: 0)
+        if self.configuration.get('warmups'):
+            self._warmups.update(self.configuration['warmups'])
+        self._shutdowns = collections.defaultdict(lambda: 0)
+        if self.configuration.get('shutdowns'):
+            self._shutdowns.update(self.configuration['shutdowns'])
         self._start_date = self.configuration['resource_calendar_start'] or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
@@ -28,7 +32,7 @@ class Plugin(BasePlugin):
         self.presences = {}  # indexed by (job_id, task_id, alt_id).
         self.job_ends = []
         self.machine_demands = collections.defaultdict(list)
-        self.task_precedences = collections.defaultdict(list)
+        self.task_precedences = collections.defaultdict(lambda: collections.defaultdict(list))
         # TODO: Move to the priority plugin
         self.priorities = collections.defaultdict(lambda: collections.defaultdict(list))
         self.job_priority = {}
@@ -42,6 +46,21 @@ class Plugin(BasePlugin):
         self.resource_non_pacing_ranges = collections.defaultdict(list)
         self.duration_buckets = collections.defaultdict(lambda: collections.defaultdict(list))
         self.max_duration = collections.defaultdict(lambda: collections.defaultdict(int))
+
+        # chains of resource
+        # GF 42 -> BV 34 -> (T1 + T2) 40 -> P 4
+        # GF -> BV -> T2
+
+        resource_hours = {}
+        for resource, resource_calendar in self._resource_calendar.items():
+            resource_hours[resource] = get_resource_schedule(
+                self._start_date, resource, self._resource_calendar,
+                tick=self.tick, hours=self.horizon_per_resource[resource])
+
+        max_hours = max([x[-1][1] for x in resource_hours.values()])
+
+        for resource in self.horizon_per_resource.keys():
+            self.horizon_per_resource[resource] += max_hours
 
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource] = get_resource_schedule(
@@ -90,7 +109,6 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(job_id, task_id, task, previous_end)
-        import pudb;pudb.set_trace()
         self._make_priority_constraints()
         super(Plugin, self).apply_constraints()
 
@@ -193,7 +211,7 @@ class Plugin(BasePlugin):
 
             # Select exactly one presence variable.
             self.model.Add(sum(all_bool_vars) == 1)
-            self.task_precedences[job_id].append(local_precendences)
+            self.task_precedences[job_id][task_id].extend(local_precendences)
         else:
             self.intervals_per_resources[resource].append(interval)
             self.presences[(job_id, task_id, 0)] = 1
@@ -205,7 +223,7 @@ class Plugin(BasePlugin):
             self.priorities[resource][self.job_priority[job_id]].append((start, 1))
 
             self.machine_demands[resource].append(1)
-            self.task_precedences[job_id].append([(start, end, 1)])
+            self.task_precedences[job_id][task_id].append((start, end, 1))
 
         self.job_ends.append(previous_end)
 

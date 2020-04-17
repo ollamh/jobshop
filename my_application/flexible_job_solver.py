@@ -157,13 +157,16 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
     # ########## under-the-hood methods ##########
     def _find_horizon_per_resource(self) -> dict:
         """
-        Get total number of hours of work required from the resource
+        Get total number of hours of work required from the resource.
+        This is the first approach for the resource availability calculation
         :return: Dict
         """
         horizon = collections.defaultdict(lambda: 0)
 
         for job in self.jobs:
+            hour_counter = 0
             for resource, task_duration in job['tasks']:
-                horizon[resource] += task_duration
+                hour_counter += task_duration
+                horizon[resource] += hour_counter
 
         return horizon

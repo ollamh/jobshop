@@ -147,12 +147,11 @@ class MyApplicationTest(TestCase):
 
     def test_already_running_task(self):
         self.configuration.update({
-            'capacity': {'GF': 1}
+            'capacity': {'GF': 2, 'BV': 1}
         })
         jobs = [
-            {"tasks": [('GF', 14), ('BN', 20)], "priority": 1, "running": {"time_left": 6}},
-            {"tasks": [('GF', 15)], "priority": 2},
-            {"tasks": [('GF', 17)], "priority": 3}
+            {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
+            {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.prepare_data()
@@ -161,4 +160,3 @@ class MyApplicationTest(TestCase):
         fjs.run_solver()
         fjs.prepare_output()
         fjs.print_plotter()
-        import pudb;pudb.set_trace()
