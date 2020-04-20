@@ -192,3 +192,22 @@ class MyApplicationTest(TestCase):
         fjs.run_solver()
         fjs.prepare_output()
         self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
+
+    def test_already_running_task(self):
+        self.configuration.update({
+            'capacity': {'GF': 1, 'BV': 1}
+        })
+        jobs = [
+            {"tasks": [('GF', 14), ('BV', 18)], "priority": 1, "running": {"time_left": 4}},
+            {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
+        ]
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 80.0)
+        jobs_starts = sorted([(k, val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
+        # First job, task is that running one
+        self.assertEqual(jobs_starts[0][0], (0, 0))
