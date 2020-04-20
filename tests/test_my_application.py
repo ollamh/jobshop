@@ -93,12 +93,9 @@ class MyApplicationTest(TestCase):
         fjs.set_objective()
         fjs.run_solver()
         fjs.prepare_output()
-        self.assertDictEqual(fjs.solution, {
-            (0, 0): AssignedTaskType(machine='GF', start=58, duration=31, end=89),
-            (1, 0): AssignedTaskType(machine='GF', start=185, duration=44, end=229),
-            (2, 0): AssignedTaskType(machine='GF', start=89, duration=96, end=185),
-            (3, 0): AssignedTaskType(machine='GF', start=9, duration=49, end=58)
-        })
+        self.assertEqual(fjs.solver.ObjectiveValue(), 229.0)
+        jobs_starts = sorted([(k[0], val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
+        self.assertEqual(jobs_starts[0], (3, 9))
 
     def test_priority_capacity_two(self):
         jobs = [
@@ -129,14 +126,17 @@ class MyApplicationTest(TestCase):
         fjs.set_objective()
         fjs.run_solver()
         fjs.prepare_output()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 229.0)
 
-        self.assertDictEqual(fjs.solution, {
+    def test_convert_solution(self):
+        fjs = FlexibleJobShop(self.configuration, self.jobs)
+        fjs.prepare_data()
+        fjs.solution = {
             (0, 0): AssignedTaskType(machine='GF', start=41, duration=46, end=87),
             (1, 0): AssignedTaskType(machine='GF', start=185, duration=44, end=229),
             (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
             (3, 0): AssignedTaskType(machine='GF', start=87, duration=98, end=185)
-        })
-
+        }
         output = fjs.convert_solution()
         self.assertDictEqual(output, {
             (0, 0): {'start_date': datetime(2020, 4, 7, 17, 0), 'end_date': datetime(2020, 4, 9, 15, 0)},
@@ -145,7 +145,23 @@ class MyApplicationTest(TestCase):
             (3, 0): {'start_date': datetime(2020, 4, 9, 15, 0), 'end_date': datetime(2020, 4, 13, 17, 0)}}
         )
 
-    def test_already_running_task(self):
+    def test_multiple_tasks(self):
+        self.configuration.update({
+            'capacity': {'GF': 1, 'BV': 1}
+        })
+        jobs = [
+            {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
+            {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
+        ]
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
+
+    def test_multiple_tasks_with_capacity(self):
         self.configuration.update({
             'capacity': {'GF': 2, 'BV': 1}
         })
@@ -159,4 +175,20 @@ class MyApplicationTest(TestCase):
         fjs.set_objective()
         fjs.run_solver()
         fjs.prepare_output()
-        fjs.print_plotter()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 78.0)
+
+    def test_multiple_tasks_with_priority(self):
+        self.configuration.update({
+            'capacity': {'GF': 1, 'BV': 1}
+        })
+        jobs = [
+            {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
+            {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
+        ]
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+        self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)

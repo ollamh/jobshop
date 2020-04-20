@@ -140,7 +140,7 @@ class Plugin(BasePlugin):
                                 list(zip(lesser_priority_start.Proto().domain[::2],
                                          lesser_priority_start.Proto().domain[1::2])))
                             if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
-                                self.model.Add(lesser_priority_start > current_priority_start).OnlyEnforceIf(
+                                self.model.Add(lesser_priority_start >= current_priority_start).OnlyEnforceIf(
                                     [current_presence, lesser_presence])
 
     def _make_constraints(self, job_id, task_id, task, previous_end) -> None:
