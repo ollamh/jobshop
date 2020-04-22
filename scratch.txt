@@ -98,3 +98,16 @@ class PCSolver(CapacityPlugin, PriorityPlugin, Solver):
   - add tests
   - add fixtures
 
+1. The jobs are assigned to a resource
+2. The resource can work on the multiple jobs of the same type according to it's capacity
+3. The job has start, end and interval
+4. The job can be dependent on the other job end times (start not before than or start right after than)
+5. Resource can have time for warm-up and downtime after the job
+6. The resource can have timetable ( + extra work slots, + extra stops)
+7. The minimum job interval is 10 minutes (?)
+8. The job planning horizon is not fixed
+9. The task need to be splitted according to the slots available (machine calendar). The possible solution is described here
+https://groups.google.com/forum/?hl=en#!searchin/or-tools-discuss/FlexibleJobShop$20with$20Machine$20Calendars%7Csort:date/or-tools-discuss/DA_4Pniwhn8/BH2vO5K1BgAJ
+https://www.slideshare.net/PhilippeLaborie/conditional-interval-variables-a-powerful-concept-for-modeling-and-solving-complex-scheduling-problems
+https://github.com/google/or-tools/issues/1223
+10. Maintenance time https://github.com/google/or-tools/issues/897

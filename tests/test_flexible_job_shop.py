@@ -2,7 +2,7 @@ from datetime import datetime
 
 from unittest import TestCase
 
-from my_application.flexible_job_solver import FlexibleJobShop, AssignedTaskType
+from solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType
 
 
 class MyApplicationTest(TestCase):

@@ -9,14 +9,13 @@ import collections
 
 # local imports
 from common.printer import SolutionPrinter
-from common.solvers.flexible_job_shop import Solution
 from common.plotter import Plotter
 from common import utils
 
 # plugin system
-from my_application.plugins.capacity import Plugin as CapacityPlugin
-from my_application.plugins.resource_calendar import Plugin as ResourceCalendarPlugin
-from my_application.plugins.priority import Plugin as PriorityPlugin
+from plugins.capacity import Plugin as CapacityPlugin
+from plugins.resource_calendar import Plugin as ResourceCalendarPlugin
+from plugins.priority import Plugin as PriorityPlugin
 
 # dev
 import logging
@@ -33,6 +32,41 @@ CONFIGURATION = {
     'warmups': {'GF': 0, 'BN': 0},
     'shutdowns': {'GF': 0, 'BN': 0}
 }
+
+
+class Solution:
+
+    def __init__(self):
+        self._internal = collections.defaultdict(list)
+
+    def append(self, key, priority, data):
+        self._internal[key, priority].append(data)
+
+    def keys(self):
+        return self._internal.keys()
+
+    def __str__(self):
+        return self._internal.__str__()
+
+    def __getitem__(self, item):
+        return self._internal.__getitem__(item)
+
+    def __getattr__(self, item):
+        return self._internal.__getitem__(item)
+
+    def values(self):
+        return self._internal.values()
+
+    def group_by_resource(self):
+        """
+        Return tasks grouped by resource and ordered by start time
+        :return:
+        """
+        resources = collections.defaultdict(SortedList)
+        for job_id, job in self._internal.items():
+            for task in job:
+                resources[task.machine].add((task.start_value, task.duration, job_id, task.task_id))
+        return resources
 
 
 class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
