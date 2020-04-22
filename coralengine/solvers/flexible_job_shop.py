@@ -8,14 +8,14 @@ from sortedcontainers import SortedList
 import collections
 
 # local imports
-from common.printer import SolutionPrinter
-from common.plotter import Plotter
-from common import utils
+from ..common.printer import SolutionPrinter
+from ..common.plotter import Plotter
+from ..common import utils
 
 # plugin system
-from plugins.capacity import Plugin as CapacityPlugin
-from plugins.resource_calendar import Plugin as ResourceCalendarPlugin
-from plugins.priority import Plugin as PriorityPlugin
+from ..plugins.capacity import Plugin as CapacityPlugin
+from ..plugins.resource_calendar import Plugin as ResourceCalendarPlugin
+from ..plugins.priority import Plugin as PriorityPlugin
 
 # dev
 import logging

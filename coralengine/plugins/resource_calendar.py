@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from common.utils import get_resource_schedule, get_recurrent_schedule_by_hours
+from ..common.utils import get_resource_schedule
 
 from .base import BasePlugin
 

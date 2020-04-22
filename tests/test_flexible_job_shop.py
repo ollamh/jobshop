@@ -2,7 +2,8 @@ from datetime import datetime
 
 from unittest import TestCase
 
-from solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType
+
+from ..coralengine.solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType
 
 
 class MyApplicationTest(TestCase):
