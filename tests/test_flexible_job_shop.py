@@ -69,6 +69,15 @@ class MyApplicationTest(TestCase):
             {"tasks": [('GF', 17)], "priority": 1}
         ]
 
+    def test_resource_calendar_start_string(self):
+        self.configuration['resource_calendar_start'] = "2020-04-06 09:00:00"
+        fjs = FlexibleJobShop(self.configuration, self.jobs)
+        fjs.prepare_data()
+        fjs.apply_constraints()
+        fjs.set_objective()
+        fjs.run_solver()
+        fjs.prepare_output()
+
     def test_capacity(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.prepare_data()

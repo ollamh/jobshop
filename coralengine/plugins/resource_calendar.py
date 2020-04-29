@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from ..common.utils import get_resource_schedule
+from ..common.utils import get_resource_schedule, convert_to_datetime
 
 from .base import BasePlugin
 
@@ -22,7 +22,7 @@ class Plugin(BasePlugin):
         self._shutdowns = collections.defaultdict(lambda: 0)
         if self.configuration.get('shutdowns'):
             self._shutdowns.update(self.configuration['shutdowns'])
-        self._start_date = self.configuration['resource_calendar_start'] or datetime.now()
+        self._start_date = convert_to_datetime(self.configuration['resource_calendar_start']) or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
         self.intervals_per_resources = collections.defaultdict(list)
