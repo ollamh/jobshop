@@ -302,7 +302,7 @@ class Plugin(BasePlugin):
                 max_duration = l_duration
         self.max_duration[job_id, task_id] = max_duration
 
-    def convert_solution(self, datetime_format='%Y-%m-%d %H:%M:%s'):
+    def convert_solution(self, datetime_format='%Y-%m-%d %H:%M:%S'):
         output = {}
         for key, value in self.solution.items():
             output[str(key)] = {
