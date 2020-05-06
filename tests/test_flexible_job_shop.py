@@ -72,19 +72,11 @@ class MyApplicationTest(TestCase):
     def test_resource_calendar_start_string(self):
         self.configuration['resource_calendar_start'] = "2020-04-06 09:00:00"
         fjs = FlexibleJobShop(self.configuration, self.jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
 
     def test_capacity(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 88.0)
 
     def test_priority(self):
@@ -98,11 +90,7 @@ class MyApplicationTest(TestCase):
             'capacity': {'GF': 1}
         })
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 229.0)
         jobs_starts = sorted([(k[0], val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
         self.assertEqual(jobs_starts[0], (3, 9))
@@ -118,11 +106,7 @@ class MyApplicationTest(TestCase):
             'capacity': {'GF': 2}
         })
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 88.0)
 
     def test_capacity_one(self):
@@ -131,11 +115,7 @@ class MyApplicationTest(TestCase):
         })
 
         fjs = FlexibleJobShop(self.configuration, self.jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 229.0)
 
     def test_convert_solution(self):
@@ -164,11 +144,7 @@ class MyApplicationTest(TestCase):
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
 
     def test_multiple_tasks_with_capacity(self):
@@ -180,11 +156,7 @@ class MyApplicationTest(TestCase):
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 78.0)
 
     def test_multiple_tasks_with_priority(self):
@@ -196,11 +168,7 @@ class MyApplicationTest(TestCase):
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
 
     def test_already_running_task(self):
@@ -212,12 +180,20 @@ class MyApplicationTest(TestCase):
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
-        fjs.prepare_data()
-        fjs.apply_constraints()
-        fjs.set_objective()
-        fjs.run_solver()
-        fjs.prepare_output()
+        fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue(), 80.0)
         jobs_starts = sorted([(k, val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
         # First job, task is that running one
         self.assertEqual(jobs_starts[0][0], (0, 0))
+
+    def test_tasks_by_resource(self):
+        fjs = FlexibleJobShop(self.configuration, self.jobs)
+        fjs.run()
+        gf_tasks = fjs.get_solution_by_resource('GF')
+        self.assertListEqual(
+            gf_tasks,
+            [(0, 0, AssignedTaskType(machine='GF', start=9, duration=31, end=40)),
+             (1, 0, AssignedTaskType(machine='GF', start=9, duration=30, end=39)),
+             (3, 0, AssignedTaskType(machine='GF', start=39, duration=49, end=88)),
+             (2, 0, AssignedTaskType(machine='GF', start=40, duration=47, end=87))]
+        )

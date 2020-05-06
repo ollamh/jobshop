@@ -84,20 +84,6 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
         self.plotter_solution = None
         self.solution = None
         super(FlexibleJobShop, self).__init__(configuration, jobs, *args, **kwargs)
-        # self._durations = {}
-        # self._job_ends = []
-        # self._machine_presences = {}
-        # self._presences = {}
-        # self._solution = {}
-        # self._solver = None
-        # self._starts = {}
-        # self._status = None
-        # 
-        # self._abs_start_date = datetime.now()
-        # self._horizon = self._find_horizon()
-        # self._model = cp_model.CpModel()
-        # self._num_jobs = len(jobs)
-        # self._all_jobs = range(self._num_jobs)
 
     # ########## main methods ##########
     def prepare_data(self):
@@ -105,6 +91,13 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
 
     def apply_constraints(self):
         super(FlexibleJobShop, self).apply_constraints()
+
+    def run(self):
+        self.prepare_data()
+        self.apply_constraints()
+        self.set_objective()
+        self.run_solver()
+        self.prepare_output()
 
     def set_objective(self):
         # Makespan objective
@@ -169,12 +162,12 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
                             TaskSolution(task_id, start_value, selected, machine, duration)
                         )
 
-        print('Solve status: %s' % solver.StatusName(status))
-        print('Optimal objective value: %i' % solver.ObjectiveValue())
-        print('Statistics')
-        print('  - conflicts : %i' % solver.NumConflicts())
-        print('  - branches  : %i' % solver.NumBranches())
-        print('  - wall time : %f s' % solver.WallTime())
+        _logger.info('Solve status: %s' % solver.StatusName(status))
+        _logger.info('Optimal objective value: %i' % solver.ObjectiveValue())
+        _logger.info('Statistics')
+        _logger.info('  - conflicts : %i' % solver.NumConflicts())
+        _logger.info('  - branches  : %i' % solver.NumBranches())
+        _logger.info('  - wall time : %f s' % solver.WallTime())
 
         self.solution = solution
         self.plotter_solution = plotter_solution
@@ -204,3 +197,15 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
                 horizon[resource] += hour_counter
 
         return horizon
+
+    def get_solution_by_resource(self, resource):
+        """
+        Returns list of ordered tasks grouped by resource
+        :return:
+        """
+        tasks = []
+        for (job_id, task_id), assigned_task in self.solution.items():
+            if assigned_task.machine == resource:
+                tasks.append((job_id, task_id, assigned_task))
+        tasks = sorted(tasks, key=lambda task: task[2].start)
+        return tasks
