@@ -4,3 +4,5 @@ pudb==2019.1
 sortedcontainers==2.1.0
 numpy==1.18.2
 matplotlib==3.2.1
+pytest
+pytest-pudb

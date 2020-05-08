@@ -168,3 +168,16 @@ def combine_ranges(ranges: List) -> List:
     if candidate:
         output.append(candidate)
     return output
+
+
+def get_solution_by_resource(solution, resource):
+    """
+    Returns list of ordered tasks grouped by resource
+    :return:
+    """
+    tasks = []
+    for (job_id, task_id), assigned_task in solution.items():
+        if assigned_task.machine == resource:
+            tasks.append((job_id, task_id, assigned_task))
+    tasks = sorted(tasks, key=lambda task: task[2].start)
+    return tasks
