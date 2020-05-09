@@ -62,6 +62,7 @@ class ResourcePlotter:
 
         # Resources
         self.resources = list(set([task.machine for task in self.solution.values()]))
+        self.resources.sort()
 
     def plot(self):
         colors = 'rgbymc'

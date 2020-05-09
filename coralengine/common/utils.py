@@ -116,7 +116,7 @@ def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours:
             minutes = int((st - period_hours) * 60)
             res.append((datetime(next_day.year, next_day.month, next_day.day, period_hours, minutes, 0), length))
             hours_counter += length
-            logger.debug(f"Hours counter/Hours to reach{hours_counter}/{hours}")
+            logger.debug(f"Hours counter/target: {hours_counter}/{hours}")
         if hours_counter >= hours:
             break
     return res
@@ -124,7 +124,7 @@ def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours:
 
 def get_resource_schedule(start_date, department, schedules, days=1, tick=None, hours=None, extra=None, breaks=None):
     tick = tick or 60
-    if not department in schedules:
+    if department not in schedules:
         return []
     results = []
     if hours:
@@ -154,11 +154,11 @@ def combine_ranges(ranges: List) -> List:
     """
     if not ranges or len(ranges) == 1:
         return ranges
-    ranges = ranges.copy()
+    lranges = ranges.copy()
     output = []
     candidate = None
-    range = ranges.pop(0)
-    for next_range in ranges:
+    range = lranges.pop(0)
+    for next_range in lranges:
         if range[1] == next_range[0]:
             candidate = (range[0], next_range[1])
             range = candidate
