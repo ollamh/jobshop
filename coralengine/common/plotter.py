@@ -74,6 +74,7 @@ class ResourcePlotter:
         for i, resource in enumerate(self.resources):
             y_tickslabels.append(f"{resource}")
             y = y_pos[i]
+            text_line_pos = 1 / 8  # height / 8
             tasks = get_solution_by_resource(self.solution, resource)
             for job_id, task_id, task in tasks:
                 x = task.start
@@ -89,8 +90,10 @@ class ResourcePlotter:
                 )
                 self.plt.text(
                     x + task.duration / 2,
-                    y + 1 / 2, f"{job_id}.{task_id}", fontsize=14, color='black', rotation=0)
+                    y + 1 / 2 + text_line_pos,
+                    f"{job_id}.{task_id}", fontsize=14, color='black', rotation=0)
                 x_max = max(x_max, x + task.duration)
+                text_line_pos = text_line_pos * -1  # make next label a bit upper/lower then prev
 
         axes = self.plt.gca()
         axes.set_xlim([0, x_max])
