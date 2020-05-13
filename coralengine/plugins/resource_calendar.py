@@ -67,11 +67,7 @@ class Plugin(BasePlugin):
                 self._start_date, resource, self._resource_calendar,
                 tick=self.tick, hours=self.horizon_per_resource[resource])
 
-            # # [!] for debug only
-            # if self.configuration.get('force_ranges', False):
-            #     self.resource_availability_periods[resource] = self.configuration['force_ranges']
-            # # [!] for debug only
-
+            # Task can't start on the last period hour
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
             self.resource_pacing_ranges[resource] = res['spacing_range']
@@ -119,9 +115,6 @@ class Plugin(BasePlugin):
         :return: None
         """
         for machine_id, machine_priorities in self.priorities.items():
-            # XXX: We sort priority as reverse, but in fact we consider the priority '1' is most important.
-            # Otherwise the model.Add(lesser priority start > bigger priority start) should have an opposite sign '<'
-            # which doesn't make sense
             machine_priority_keys = sorted(machine_priorities.keys(), reverse=True)
             for j, machine_priority in enumerate(machine_priority_keys):
                 try:
@@ -131,8 +124,8 @@ class Plugin(BasePlugin):
                     continue
                 else:
                     # XXX: Find another way to check intersection of two intervals other than their domain values
-                    for current_priority_start, current_presence in current_priority_starts:
-                        for lesser_priority_start, lesser_presence in lesser_priority_starts:
+                    for lesser_priority_start, lesser_presence in lesser_priority_starts:
+                        for current_priority_start, current_presence in current_priority_starts:
                             current_priority_domain = cp_model.Domain.FromIntervals(
                                 list(zip(current_priority_start.Proto().domain[::2],
                                          current_priority_start.Proto().domain[1::2])))
@@ -205,7 +198,7 @@ class Plugin(BasePlugin):
                 # Store the presences for the solution.
                 self.presences[(job_id, task_id, i)] = bool_var
 
-                self.machine_demands[resource].append(1)
+                self.machine_demands[resource].append(bool_var)
 
                 local_precendences.append((l_start, l_end, bool_var))
 
@@ -245,7 +238,6 @@ class Plugin(BasePlugin):
         spacing_range = {}
         non_pacing_range = {}
         range_count = 0
-
         for range_id, rang in enumerate(ranges):
             spacing_range[range_id] = rang[1] - rang[0]
             range_count = range_id
