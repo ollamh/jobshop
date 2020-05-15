@@ -75,7 +75,10 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
 
     def __init__(self, configuration, jobs, *args, **kwargs):
         self.configuration = configuration.copy()
-        self.jobs = jobs
+        self.jobs_original = jobs.copy()
+        for i, job in enumerate(self.jobs_original):
+            job.update({'index': i})
+        self.jobs = sorted(self.jobs_original, key=lambda job: job.get('priority') or 1, reverse=True)
         self.resources = self.configuration['resources']
         self.horizon_per_resource = self._find_horizon_per_resource()
         self.model = cp_model.CpModel()
@@ -150,7 +153,7 @@ class FlexibleJobShop(ResourceCalendarPlugin, CapacityPlugin, PriorityPlugin):
                         duration = durations[(job_id, task_id, alt_id, presences[(job_id, task_id, alt_id)])]
                         end = start_value + duration
                         selected = alt_id
-                        solution[job_id, task_id] = AssignedTaskType(
+                        solution[job['index'], task_id] = AssignedTaskType(
                             machine=machine,
                             start=start_value,
                             duration=duration,
