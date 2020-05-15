@@ -8,10 +8,14 @@ _logger = logging.getLogger(__name__)
 
 class Plugin(BasePlugin):
 
-    def __init__(self, *args, **kwargs):
-        self._capacity = dict(zip(self.resources, (1,) * len(self.resources)))
-        self._capacity.update(self.configuration.get('capacity') or {})
+    def __init__(self, configuration, jobs, *args, **kwargs):
+        resources = configuration['resources']
+        self._capacity = dict(zip(resources, (1,) * len(resources)))
+        self._capacity.update(configuration.get('capacity') or {})
         super(Plugin, self).__init__(*args, **kwargs)
+
+    def prepare_jobs(self, jobs):
+        return jobs
 
     def prepare_data(self):
         _logger.debug('Call prepare data on capacity plugin')

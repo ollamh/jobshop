@@ -181,6 +181,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
+        import pudb;pudb.set_trace()
         self.assertEqual(fjs.solver.ObjectiveValue(), 80.0)
         jobs_starts = sorted([(k, val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
         # First job, task is that running one

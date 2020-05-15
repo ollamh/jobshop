@@ -14,15 +14,15 @@ _logger = logging.getLogger(__name__)
 
 class Plugin(BasePlugin):
 
-    def __init__(self, *args, **kwargs):
-        self._resource_calendar = self.configuration['resource_calendar']
+    def __init__(self, configuration, jobs, *args, **kwargs):
+        self._resource_calendar = configuration['resource_calendar']
         self._warmups = collections.defaultdict(lambda: 0)
-        if self.configuration.get('warmups'):
-            self._warmups.update(self.configuration['warmups'])
+        if configuration.get('warmups'):
+            self._warmups.update(configuration['warmups'])
         self._shutdowns = collections.defaultdict(lambda: 0)
-        if self.configuration.get('shutdowns'):
-            self._shutdowns.update(self.configuration['shutdowns'])
-        self._start_date = convert_to_datetime(self.configuration['resource_calendar_start']) or datetime.now()
+        if configuration.get('shutdowns'):
+            self._shutdowns.update(configuration['shutdowns'])
+        self._start_date = convert_to_datetime(configuration['resource_calendar_start']) or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
         self.intervals_per_resources = collections.defaultdict(list)
@@ -33,12 +33,7 @@ class Plugin(BasePlugin):
         self.job_ends = []
         self.machine_demands = collections.defaultdict(list)
         self.task_precedences = collections.defaultdict(lambda: collections.defaultdict(list))
-        # TODO: Move to the priority plugin
-        self.priorities = collections.defaultdict(lambda: collections.defaultdict(list))
-        self.job_priority = {}
-        for job_id, job in enumerate(self.jobs):
-            self.job_priority[job_id] = job.get('priority') or 1
-        self.max_job_priority = max(self.job_priority.values())
+        # # TODO: Move to the priority plugin
 
         self.resource_availability_periods = collections.defaultdict(list)
         self.resource_pacing_ranges = collections.defaultdict(list)
@@ -47,34 +42,34 @@ class Plugin(BasePlugin):
         self.duration_buckets = collections.defaultdict(lambda: collections.defaultdict(list))
         self.max_duration = collections.defaultdict(lambda: collections.defaultdict(int))
 
-        # chains of resource
-        # GF 42 -> BV 34 -> (T1 + T2) 40 -> P 4
-        # GF -> BV -> T2
-
-        resource_hours = {}
-        for resource, resource_calendar in self._resource_calendar.items():
-            resource_hours[resource] = get_resource_schedule(
-                self._start_date, resource, self._resource_calendar,
-                tick=self.tick, hours=self.horizon_per_resource[resource])
-
-        max_hours = max([x[-1][1] for x in resource_hours.values()])
-
-        for resource in self.horizon_per_resource.keys():
-            self.horizon_per_resource[resource] += max_hours
-
-        for resource in self._resource_calendar.keys():
-            self.resource_availability_periods[resource] = get_resource_schedule(
-                self._start_date, resource, self._resource_calendar,
-                tick=self.tick, hours=self.horizon_per_resource[resource])
-
-            # Task can't start on the last period hour
-            self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
-            res = self._calculate_ranges(self.resource_availability_periods[resource])
-            self.resource_pacing_ranges[resource] = res['spacing_range']
-            self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
-            self.range_count[resource] = res['range_count']
-        # Recalculate horizon using resource calendar
-        self.horizon = self.calculate_horizon()
+        # # chains of resource
+        # # GF 42 -> BV 34 -> (T1 + T2) 40 -> P 4
+        # # GF -> BV -> T2
+        #
+        # resource_hours = {}
+        # for resource, resource_calendar in self._resource_calendar.items():
+        #     resource_hours[resource] = get_resource_schedule(
+        #         self._start_date, resource, self._resource_calendar,
+        #         tick=self.tick, hours=self.horizon_per_resource[resource])
+        #
+        # max_hours = max([x[-1][1] for x in resource_hours.values()])
+        #
+        # for resource in self.horizon_per_resource.keys():
+        #     self.horizon_per_resource[resource] += max_hours
+        #
+        # for resource in self._resource_calendar.keys():
+        #     self.resource_availability_periods[resource] = get_resource_schedule(
+        #         self._start_date, resource, self._resource_calendar,
+        #         tick=self.tick, hours=self.horizon_per_resource[resource])
+        #
+        #     # Task can't start on the last period hour
+        #     self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
+        #     res = self._calculate_ranges(self.resource_availability_periods[resource])
+        #     self.resource_pacing_ranges[resource] = res['spacing_range']
+        #     self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
+        #     self.range_count[resource] = res['range_count']
+        # # Recalculate horizon using resource calendar
+        # self.horizon = self.calculate_horizon()
         super(Plugin, self).__init__(*args, **kwargs)
 
     def calculate_horizon(self) -> int:
@@ -85,16 +80,12 @@ class Plugin(BasePlugin):
                 horizon = max_resource_horizon
         return horizon
 
+    def prepare_jobs(self, jobs):
+        return jobs
+
     def prepare_data(self):
         for job_id, job in enumerate(self.jobs):
             _logger.debug(f'Working on the {job_id}')
-            running = job.pop('running', False)
-            if running:
-                # Increase job priority to the global max priority + 1
-                self.job_priority[job_id] = self.max_job_priority + 1
-                job['priority'] = self.job_priority[job_id]
-                # Set first task time of the job to time left
-                job['tasks'][0] = (job['tasks'][0][0], running['time_left'])
             for task_id, task in enumerate(job['tasks']):
                 self._calculate_duration_buckets(job_id, task_id, task)
         super(Plugin, self).prepare_data()

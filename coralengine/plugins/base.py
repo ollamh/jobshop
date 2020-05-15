@@ -10,6 +10,9 @@ class BasePlugin:
     def __init__(self, *args, **kwargs):
         pass
 
+    def prepare_jobs(self, jobs):
+        pass
+
     def prepare_data(self):
         pass
 
