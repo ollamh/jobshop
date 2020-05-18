@@ -181,3 +181,20 @@ def get_solution_by_resource(solution, resource):
             tasks.append((job_id, task_id, assigned_task))
     tasks = sorted(tasks, key=lambda task: task[2].start)
     return tasks
+
+
+def convert_solution(start_date, solution, datetime_format='%Y-%m-%d %H:%M:%S'):
+    """
+    Convert solution into datetime strings
+    :param start_date: Start solution datetime
+    :param solution: Solution dict
+    :param datetime_format: String format of datetime output
+    :return: Dict
+    """
+    output = {}
+    for key, value in solution.items():
+        output[str(key)] = {
+            'start_date': (start_date + timedelta(hours=value.start)).strftime(datetime_format),
+            'end_date': (start_date + timedelta(hours=value.end)).strftime(datetime_format)
+        }
+    return output

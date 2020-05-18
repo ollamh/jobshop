@@ -2,7 +2,7 @@ from datetime import datetime
 
 from unittest import TestCase
 
-
+from coralengine.common.utils import get_solution_by_resource, convert_solution
 from coralengine.solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType
 
 
@@ -119,21 +119,19 @@ class MyApplicationTest(TestCase):
         self.assertEqual(fjs.solver.ObjectiveValue(), 229.0)
 
     def test_convert_solution(self):
-        fjs = FlexibleJobShop(self.configuration, self.jobs)
-        fjs.prepare_data()
-        fjs.solution = {
+        solution = {
             (0, 0): AssignedTaskType(machine='GF', start=41, duration=46, end=87),
             (1, 0): AssignedTaskType(machine='GF', start=185, duration=44, end=229),
             (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
             (3, 0): AssignedTaskType(machine='GF', start=87, duration=98, end=185)
         }
-        output = fjs.convert_solution()
+        output = convert_solution(self.configuration['resource_calendar_start'], solution)
         self.assertDictEqual(output, {
-            (0, 0): {'start_date': datetime(2020, 4, 7, 17, 0), 'end_date': datetime(2020, 4, 9, 15, 0)},
-            (1, 0): {'start_date': datetime(2020, 4, 13, 17, 0), 'end_date': datetime(2020, 4, 15, 13, 0)},
-            (2, 0): {'start_date': datetime(2020, 4, 6, 9, 0), 'end_date': datetime(2020, 4, 7, 17, 0)},
-            (3, 0): {'start_date': datetime(2020, 4, 9, 15, 0), 'end_date': datetime(2020, 4, 13, 17, 0)}}
-        )
+            '(0, 0)': {'start_date': '2020-04-07 17:00:00', 'end_date': '2020-04-09 15:00:00'},
+            '(1, 0)': {'start_date': '2020-04-13 17:00:00', 'end_date': '2020-04-15 13:00:00'},
+            '(2, 0)': {'start_date': '2020-04-06 09:00:00', 'end_date': '2020-04-07 17:00:00'},
+            '(3, 0)': {'start_date': '2020-04-09 15:00:00', 'end_date': '2020-04-13 17:00:00'}
+        })
 
     def test_multiple_tasks(self):
         self.configuration.update({
@@ -181,7 +179,6 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
-        import pudb;pudb.set_trace()
         self.assertEqual(fjs.solver.ObjectiveValue(), 80.0)
         jobs_starts = sorted([(k, val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
         # First job, task is that running one
@@ -190,7 +187,7 @@ class MyApplicationTest(TestCase):
     def test_tasks_by_resource(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
-        gf_tasks = fjs.get_solution_by_resource('GF')
+        gf_tasks = get_solution_by_resource(fjs.solution, 'GF')
         self.assertListEqual(
             gf_tasks,
             [(0, 0, AssignedTaskType(machine='GF', start=9, duration=31, end=40)),

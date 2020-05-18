@@ -106,7 +106,7 @@ Will plot the solution:
 
 Resource calendar methods:
 
-    fjs.convert_solution()
+    -- fjs.convert_solution()
 
 #TODO:
 - Resource calendar

@@ -1,5 +1,5 @@
 from datetime import datetime
-from unittest import TestCase
+from unittest import TestCase, skip
 
 import logging
 logging.basicConfig(level=logging.DEBUG)
@@ -137,6 +137,7 @@ class JuliagrafDemoTest(TestCase):
         self.assertIsNotNone(fjs.solution)
         self.assertEqual(fjs.solver.ObjectiveValue(), 89.0)
 
+    @skip('Only for illustration purposes')
     def test_plotter(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()

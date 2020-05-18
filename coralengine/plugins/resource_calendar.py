@@ -14,25 +14,27 @@ _logger = logging.getLogger(__name__)
 
 class Plugin(BasePlugin):
 
-    def __init__(self, configuration, jobs, *args, **kwargs):
-        self._resource_calendar = configuration['resource_calendar']
+    def __init__(self, ctx, *args, **kwargs):
+        self.ctx = ctx
+        self._resource_calendar = self.ctx.configuration['resource_calendar']
+        self.tick = self.ctx.configuration.get('tick', 60)
         self._warmups = collections.defaultdict(lambda: 0)
-        if configuration.get('warmups'):
-            self._warmups.update(configuration['warmups'])
+        if self.ctx.configuration.get('warmups'):
+            self._warmups.update(self.ctx.configuration['warmups'])
         self._shutdowns = collections.defaultdict(lambda: 0)
-        if configuration.get('shutdowns'):
-            self._shutdowns.update(configuration['shutdowns'])
-        self._start_date = convert_to_datetime(configuration['resource_calendar_start']) or datetime.now()
+        if self.ctx.configuration.get('shutdowns'):
+            self._shutdowns.update(self.ctx.configuration['shutdowns'])
+        self._start_date = convert_to_datetime(self.ctx.configuration['resource_calendar_start']) or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
-        self.intervals_per_resources = collections.defaultdict(list)
-        self.machine_presences = {}
-        self.durations = {}
-        self.starts = {}  # indexed by (job_id, task_id).
-        self.presences = {}  # indexed by (job_id, task_id, alt_id).
-        self.job_ends = []
-        self.machine_demands = collections.defaultdict(list)
-        self.task_precedences = collections.defaultdict(lambda: collections.defaultdict(list))
+        self.ctx.intervals_per_resources = collections.defaultdict(list)
+        self.ctx.machine_presences = {}
+        self.ctx.durations = {}
+        self.ctx.starts = {}  # indexed by (job_id, task_id).
+        self.ctx.presences = {}  # indexed by (job_id, task_id, alt_id).
+        self.ctx.job_ends = []
+        self.ctx.machine_demands = collections.defaultdict(list)
+        self.ctx.task_precedences = collections.defaultdict(lambda: collections.defaultdict(list))
         # # TODO: Move to the priority plugin
 
         self.resource_availability_periods = collections.defaultdict(list)
@@ -42,35 +44,32 @@ class Plugin(BasePlugin):
         self.duration_buckets = collections.defaultdict(lambda: collections.defaultdict(list))
         self.max_duration = collections.defaultdict(lambda: collections.defaultdict(int))
 
-        # # chains of resource
-        # # GF 42 -> BV 34 -> (T1 + T2) 40 -> P 4
-        # # GF -> BV -> T2
-        #
-        # resource_hours = {}
-        # for resource, resource_calendar in self._resource_calendar.items():
-        #     resource_hours[resource] = get_resource_schedule(
-        #         self._start_date, resource, self._resource_calendar,
-        #         tick=self.tick, hours=self.horizon_per_resource[resource])
-        #
-        # max_hours = max([x[-1][1] for x in resource_hours.values()])
-        #
-        # for resource in self.horizon_per_resource.keys():
-        #     self.horizon_per_resource[resource] += max_hours
-        #
-        # for resource in self._resource_calendar.keys():
-        #     self.resource_availability_periods[resource] = get_resource_schedule(
-        #         self._start_date, resource, self._resource_calendar,
-        #         tick=self.tick, hours=self.horizon_per_resource[resource])
-        #
-        #     # Task can't start on the last period hour
-        #     self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
-        #     res = self._calculate_ranges(self.resource_availability_periods[resource])
-        #     self.resource_pacing_ranges[resource] = res['spacing_range']
-        #     self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
-        #     self.range_count[resource] = res['range_count']
-        # # Recalculate horizon using resource calendar
-        # self.horizon = self.calculate_horizon()
-        super(Plugin, self).__init__(*args, **kwargs)
+    def __prepare_calendar(self, jobs):
+        self.horizon_per_resource = self._find_horizon_per_resource(jobs)
+        resource_hours = {}
+        for resource, resource_calendar in self._resource_calendar.items():
+            resource_hours[resource] = get_resource_schedule(
+                self._start_date, resource, self._resource_calendar,
+                tick=self.tick, hours=self.horizon_per_resource[resource])
+
+        max_hours = max([x[-1][1] for x in resource_hours.values()])
+
+        for resource in self.horizon_per_resource.keys():
+            self.horizon_per_resource[resource] += max_hours
+
+        for resource in self._resource_calendar.keys():
+            self.resource_availability_periods[resource] = get_resource_schedule(
+                self._start_date, resource, self._resource_calendar,
+                tick=self.tick, hours=self.horizon_per_resource[resource])
+
+            # Task can't start on the last period hour
+            self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
+            res = self._calculate_ranges(self.resource_availability_periods[resource])
+            self.resource_pacing_ranges[resource] = res['spacing_range']
+            self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
+            self.range_count[resource] = res['range_count']
+        # Recalculate horizon using resource calendar
+        self.ctx.horizon = self.calculate_horizon()
 
     def calculate_horizon(self) -> int:
         horizon = 0
@@ -80,68 +79,35 @@ class Plugin(BasePlugin):
                 horizon = max_resource_horizon
         return horizon
 
-    def prepare_jobs(self, jobs):
-        return jobs
-
-    def prepare_data(self):
-        for job_id, job in enumerate(self.jobs):
+    def prepare_data(self, ctx):
+        self.__prepare_calendar(ctx.jobs)
+        for job_id, job in enumerate(ctx.jobs):
             _logger.debug(f'Working on the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._calculate_duration_buckets(job_id, task_id, task)
-        super(Plugin, self).prepare_data()
 
-    def apply_constraints(self) -> None:
-        for job_id, job in enumerate(self.jobs):
+    def apply_constraints(self, ctx) -> None:
+        for job_id, job in enumerate(ctx.jobs):
             previous_end = None
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
-                self._make_constraints(job_id, task_id, task, previous_end)
-        self._make_priority_constraints()
-        super(Plugin, self).apply_constraints()
+                self._make_constraints(ctx, job_id, task_id, task, previous_end)
 
-    def _make_priority_constraints(self) -> None:
-        """
-        Since we have a strong relation between resource calendar and priority, we had to
-        integrate those two entities
-        :return: None
-        """
-        for machine_id, machine_priorities in self.priorities.items():
-            machine_priority_keys = sorted(machine_priorities.keys(), reverse=True)
-            for j, machine_priority in enumerate(machine_priority_keys):
-                try:
-                    lesser_priority_starts = self.priorities[machine_id][machine_priority - 1]
-                    current_priority_starts = self.priorities[machine_id][machine_priority]
-                except KeyError:
-                    continue
-                else:
-                    # XXX: Find another way to check intersection of two intervals other than their domain values
-                    for lesser_priority_start, lesser_presence in lesser_priority_starts:
-                        for current_priority_start, current_presence in current_priority_starts:
-                            current_priority_domain = cp_model.Domain.FromIntervals(
-                                list(zip(current_priority_start.Proto().domain[::2],
-                                         current_priority_start.Proto().domain[1::2])))
-                            lesser_priority_domain = cp_model.Domain.FromIntervals(
-                                list(zip(lesser_priority_start.Proto().domain[::2],
-                                         lesser_priority_start.Proto().domain[1::2])))
-                            if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
-                                self.model.Add(lesser_priority_start >= current_priority_start).OnlyEnforceIf(
-                                    [current_presence, lesser_presence])
-
-    def _make_constraints(self, job_id, task_id, task, previous_end) -> None:
+    def _make_constraints(self, ctx, job_id, task_id, task, previous_end) -> None:
         resource, duration_time = task
         start_times = self.start_times[resource]
         # Create main interval for the task.
         suffix_name = '_j%i_t%i' % (job_id, task_id)
-        start = self.model.NewIntVarFromDomain(
+        start = ctx.model.NewIntVarFromDomain(
             cp_model.Domain.FromIntervals(start_times), 'start' + suffix_name)
-        duration = self.model.NewIntVar(duration_time, self.max_duration[job_id, task_id],
+        duration = ctx.model.NewIntVar(duration_time, self.max_duration[job_id, task_id],
                                    'duration' + suffix_name)
-        end = self.model.NewIntVar(0, self.horizon, 'end' + suffix_name)
-        interval = self.model.NewIntervalVar(start, duration, end,
+        end = ctx.model.NewIntVar(0, ctx.horizon, 'end' + suffix_name)
+        interval = ctx.model.NewIntervalVar(start, duration, end,
                                         'interval' + suffix_name)
 
         # Store the start for the solution.
-        self.starts[job_id, task_id] = start
+        ctx.starts[job_id, task_id] = start
 
         # Add precedence with previous task in the same job.
         # TODO: previous end is always 0..horizon, we have to define it probably as start + duration???
@@ -158,69 +124,69 @@ class Plugin(BasePlugin):
             for i, (l_duration, values) in enumerate(self.duration_buckets[job_id, task_id].items()):
                 alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
                 hours = cp_model.Domain.FromValues(values)
-                l_start = self.model.NewIntVarFromDomain(
+                l_start = ctx.model.NewIntVarFromDomain(
                     hours, 'start' + alt_suffix)
                 l_duration = l_duration
-                l_end = self.model.NewIntVar(0, self.horizon, 'end' + alt_suffix)
+                l_end = ctx.model.NewIntVar(0, ctx.horizon, 'end' + alt_suffix)
 
-                bool_var = self.model.NewBoolVar('d' + alt_suffix)
-                l_interval = self.model.NewOptionalIntervalVar(
+                bool_var = ctx.model.NewBoolVar('d' + alt_suffix)
+                l_interval = ctx.model.NewOptionalIntervalVar(
                     l_start, l_duration, l_end, bool_var,
                     'interval' + alt_suffix)
                 # TODO: see if we apply not to start but to l_start?? It seems that we have to apply
                 # the constraint for start times to the original start times domain, not to the local
                 # start times which are already respecting those time constraints
-                self.model.AddLinearExpressionInDomain(start, hours).OnlyEnforceIf(bool_var)
+                ctx.model.AddLinearExpressionInDomain(start, hours).OnlyEnforceIf(bool_var)
                 # Link the master variables with the local ones.
-                self.model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
-                self.model.Add(start == l_start).OnlyEnforceIf(bool_var)
+                ctx.model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
+                ctx.model.Add(start == l_start).OnlyEnforceIf(bool_var)
                 # model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
                 # TODO: Check whether we have to apply end constraint to global end and not to local end
                 # looks like we have to
-                self.model.Add(end == l_start + l_duration).OnlyEnforceIf(bool_var)
+                ctx.model.Add(end == l_start + l_duration).OnlyEnforceIf(bool_var)
                 all_bool_vars.append(bool_var)
 
                 # Add the local interval to the right machine.
-                self.intervals_per_resources[resource].append(l_interval)
-                self.machine_presences[job_id, task_id, i, bool_var] = resource
-                self.durations[job_id, task_id, i, bool_var] = l_duration
-                self.priorities[resource][self.job_priority[job_id]].append((l_start, bool_var))
+                ctx.intervals_per_resources[resource].append(l_interval)
+                ctx.machine_presences[job_id, task_id, i, bool_var] = resource
+                ctx.durations[job_id, task_id, i, bool_var] = l_duration
+                ctx.priorities[resource][ctx.job_priority[job_id]].append((l_start, bool_var))
 
                 # Store the presences for the solution.
-                self.presences[(job_id, task_id, i)] = bool_var
+                ctx.presences[(job_id, task_id, i)] = bool_var
 
-                self.machine_demands[resource].append(bool_var)
+                ctx.machine_demands[resource].append(bool_var)
 
                 local_precendences.append((l_start, l_end, bool_var))
 
             # Select exactly one presence variable.
-            self.model.Add(sum(all_bool_vars) == 1)
-            self.task_precedences[job_id][task_id].extend(local_precendences)
+            ctx.model.Add(sum(all_bool_vars) == 1)
+            ctx.task_precedences[job_id][task_id].extend(local_precendences)
         else:
-            self.intervals_per_resources[resource].append(interval)
-            self.presences[(job_id, task_id, 0)] = 1
+            ctx.intervals_per_resources[resource].append(interval)
+            ctx.presences[(job_id, task_id, 0)] = 1
             # Last key part is always 1 because this is the only one alternative and it will be
             # chosen by the solver (hopefully)
-            self.machine_presences[job_id, task_id, 0, 1] = resource
+            ctx.machine_presences[job_id, task_id, 0, 1] = resource
             # We take default task duration from the jobs list
-            self.durations[job_id, task_id, 0, 1] = self.jobs[job_id]['tasks'][task_id][1]
-            self.priorities[resource][self.job_priority[job_id]].append((start, 1))
+            ctx.durations[job_id, task_id, 0, 1] = ctx.jobs[job_id]['tasks'][task_id][1]
+            ctx.priorities[resource][ctx.job_priority[job_id]].append((start, 1))
 
-            self.machine_demands[resource].append(1)
-            self.task_precedences[job_id][task_id].append((start, end, 1))
+            ctx.machine_demands[resource].append(1)
+            ctx.task_precedences[job_id][task_id].append((start, end, 1))
 
-        self.job_ends.append(previous_end)
+        ctx.job_ends.append(previous_end)
 
         # Precedences inside a job.
         try:
-            previous_tasks = self.task_precedences[job_id][task_id - 1]
-            current_tasks = self.task_precedences[job_id][task_id]
+            previous_tasks = ctx.task_precedences[job_id][task_id - 1]
+            current_tasks = ctx.task_precedences[job_id][task_id]
         except IndexError:
             _logger.debug(f"{job_id}, {task_id} no precedences")
         else:
             for current_task in current_tasks:
                 for previous_task in previous_tasks:
-                    self.model.Add(
+                    ctx.model.Add(
                         current_task[0] >= previous_task[1]
                     ).OnlyEnforceIf([current_task[2], previous_task[2]])
 
@@ -285,11 +251,18 @@ class Plugin(BasePlugin):
                 max_duration = l_duration
         self.max_duration[job_id, task_id] = max_duration
 
-    def convert_solution(self, datetime_format='%Y-%m-%d %H:%M:%S'):
-        output = {}
-        for key, value in self.solution.items():
-            output[str(key)] = {
-                'start_date': (self._start_date + timedelta(hours=value.start)).strftime(datetime_format),
-                'end_date': (self._start_date + timedelta(hours=value.end)).strftime(datetime_format)
-            }
-        return output
+    def _find_horizon_per_resource(self, jobs) -> dict:
+        """
+        Get total number of hours of work required from the resource.
+        This is the first approach for the resource availability calculation
+        :return: Dict
+        """
+        horizon = collections.defaultdict(lambda: 0)
+
+        for job in jobs:
+            hour_counter = 0
+            for resource, task_duration in job['tasks']:
+                hour_counter += task_duration
+                horizon[resource] += hour_counter
+
+        return horizon
