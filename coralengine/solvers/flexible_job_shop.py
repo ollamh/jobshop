@@ -180,7 +180,7 @@ class FlexibleJobShop:
                             end=end
                         )
                         plotter_solution.append(
-                            job_id,
+                            job['index'],
                             job.get('priority') or 1,
                             TaskSolution(task_id, start_value, selected, machine, duration)
                         )

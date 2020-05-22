@@ -51,12 +51,12 @@ class Plugin(BasePlugin):
                     # XXX: Find another way to check intersection of two intervals other than their domain values
                     for lesser_priority_start, lesser_presence in lesser_priority_starts:
                         for current_priority_start, current_presence in current_priority_starts:
-                            current_priority_domain = cp_model.Domain.FromIntervals(
-                                list(zip(current_priority_start.Proto().domain[::2],
-                                         current_priority_start.Proto().domain[1::2])))
-                            lesser_priority_domain = cp_model.Domain.FromIntervals(
-                                list(zip(lesser_priority_start.Proto().domain[::2],
-                                         lesser_priority_start.Proto().domain[1::2])))
-                            if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
-                                ctx.model.Add(lesser_priority_start >= current_priority_start).OnlyEnforceIf(
-                                    [current_presence, lesser_presence])
+                            # current_priority_domain = cp_model.Domain.FromIntervals(
+                            #     list(zip(current_priority_start.Proto().domain[::2],
+                            #              current_priority_start.Proto().domain[1::2])))
+                            # lesser_priority_domain = cp_model.Domain.FromIntervals(
+                            #     list(zip(lesser_priority_start.Proto().domain[::2],
+                            #              lesser_priority_start.Proto().domain[1::2])))
+                            # if not current_priority_domain.IntersectionWith(lesser_priority_domain).IsEmpty():
+                            ctx.model.Add(lesser_priority_start >= current_priority_start).OnlyEnforceIf(
+                                [current_presence, lesser_presence])

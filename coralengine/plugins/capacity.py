@@ -19,5 +19,7 @@ class Plugin(BasePlugin):
         for machine_id in self._capacity.keys():
             intervals = ctx.intervals_per_resources[machine_id]
             if len(intervals) > 1:
-                # if capacity[machine_id] > 1:
-                ctx.model.AddCumulative(intervals, ctx.machine_demands[machine_id], self._capacity[machine_id])
+                if self._capacity[machine_id] > 1:
+                    ctx.model.AddCumulative(intervals, ctx.machine_demands[machine_id], self._capacity[machine_id])
+                else:
+                    ctx.model.AddNoOverlap(intervals)

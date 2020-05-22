@@ -52,7 +52,10 @@ class Plugin(BasePlugin):
                 self._start_date, resource, self._resource_calendar,
                 tick=self.tick, hours=self.horizon_per_resource[resource])
 
-        max_hours = max([x[-1][1] for x in resource_hours.values()])
+        try:
+            max_hours = max([x[-1][1] for x in resource_hours.values()])
+        except:
+            max_hours = 0
 
         for resource in self.horizon_per_resource.keys():
             self.horizon_per_resource[resource] += max_hours
@@ -68,8 +71,8 @@ class Plugin(BasePlugin):
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
-        # Recalculate horizon using resource calendar
-        self.ctx.horizon = self.calculate_horizon()
+        # Recalculate horizon using resource calendar or take by default max value from horizon per resource
+        self.ctx.horizon = self.calculate_horizon() or max(self.horizon_per_resource.values())
 
     def calculate_horizon(self) -> int:
         horizon = 0
@@ -88,14 +91,15 @@ class Plugin(BasePlugin):
 
     def apply_constraints(self, ctx) -> None:
         for job_id, job in enumerate(ctx.jobs):
-            previous_end = None
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
-                self._make_constraints(ctx, job_id, task_id, task, previous_end)
+                self._make_constraints(ctx, job_id, task_id, task)
 
-    def _make_constraints(self, ctx, job_id, task_id, task, previous_end) -> None:
+    def _make_constraints(self, ctx, job_id, task_id, task) -> None:
         resource, duration_time = task
-        start_times = self.start_times[resource]
+        # If the resource doesn't have the calendar, we consider
+        # all possible values between 0 and horizon minus duration
+        start_times = self.start_times[resource] or [(0, ctx.horizon - duration_time)]
         # Create main interval for the task.
         suffix_name = '_j%i_t%i' % (job_id, task_id)
         start = ctx.model.NewIntVarFromDomain(
@@ -109,11 +113,6 @@ class Plugin(BasePlugin):
         # Store the start for the solution.
         ctx.starts[job_id, task_id] = start
 
-        # Add precedence with previous task in the same job.
-        # TODO: previous end is always 0..horizon, we have to define it probably as start + duration???
-        # if previous_end:
-        #     self.model.Add(start >= previous_end)
-        previous_end = end
         # Create alternative intervals.
         all_bool_vars = []
         if len(self.duration_buckets[job_id, task_id].items()) > 1:
@@ -140,7 +139,6 @@ class Plugin(BasePlugin):
                 # Link the master variables with the local ones.
                 ctx.model.Add(duration == l_duration).OnlyEnforceIf(bool_var)
                 ctx.model.Add(start == l_start).OnlyEnforceIf(bool_var)
-                # model.Add(l_end == l_start + l_duration).OnlyEnforceIf(bool_var)
                 # TODO: Check whether we have to apply end constraint to global end and not to local end
                 # looks like we have to
                 ctx.model.Add(end == l_start + l_duration).OnlyEnforceIf(bool_var)
@@ -175,7 +173,7 @@ class Plugin(BasePlugin):
             ctx.machine_demands[resource].append(1)
             ctx.task_precedences[job_id][task_id].append((start, end, 1))
 
-        ctx.job_ends.append(previous_end)
+        ctx.job_ends.append(end)
 
         # Precedences inside a job.
         try:
