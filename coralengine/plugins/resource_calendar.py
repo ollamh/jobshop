@@ -186,7 +186,7 @@ class Plugin(BasePlugin):
                 for previous_task in previous_tasks:
                     ctx.model.Add(
                         current_task[0] >= previous_task[1]
-                    ).OnlyEnforceIf([current_task[2], previous_task[2]])
+                    ).OnlyEnforceIf([previous_task[2], current_task[2]])
 
     @staticmethod
     def _calculate_ranges(ranges) -> Dict:

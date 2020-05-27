@@ -128,6 +128,13 @@ class FlexibleJobShop:
         makespan = self.ctx.model.NewIntVar(0, self.ctx.horizon, 'makespan')
         self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
         self.ctx.model.Minimize(makespan)
+        # TODO: Check possible ways to define the order in which we take intervals,
+        # TODO: choosing first the previous tasks in the task sequence, thus
+        # TODO: making them more important than the others
+        # intervals = []
+        # for i in self.ctx.intervals_per_resources.values():
+        #     intervals.extend(i)
+        # self.ctx.model.AddDecisionStrategy(intervals, cp_model.CHOOSE_FIRST, cp_model.SELECT_MIN_VALUE)
         # .....
 
     def run_solver(self):
