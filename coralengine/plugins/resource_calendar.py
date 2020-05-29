@@ -4,7 +4,11 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from ..common.utils import get_resource_schedule, convert_to_datetime
+from ..common.utils import (
+    get_resource_schedule,
+    convert_to_datetime,
+    distance_between_jobs
+)
 
 from .base import BasePlugin
 
@@ -30,6 +34,10 @@ class Plugin(BasePlugin):
         self.ctx.intervals_per_resources = collections.defaultdict(list)
         self.ctx.machine_presences = {}
         self.ctx.durations = {}
+        # Make circuit variables
+        self.ctx.circuit_intervals = collections.defaultdict(list)
+        self.ctx.circuit_starts = collections.defaultdict(list)
+        self.ctx.circuit_ends = collections.defaultdict(list)
         self.ctx.starts = {}  # indexed by (job_id, task_id).
         self.ctx.presences = {}  # indexed by (job_id, task_id, alt_id).
         self.ctx.job_ends = []
@@ -94,6 +102,32 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(ctx, job_id, task_id, task)
+        self._make_min_distance_circuit(ctx)
+
+    def _make_min_distance_circuit(self, ctx):
+        arcs = []
+        for resource, resource_intervals in ctx.circuit_intervals.items():
+            for j1 in range(len(resource_intervals)):
+                # Initial arc from the dummy node (0) to a task.
+                start_lit = ctx.model.NewBoolVar('%i is first job' % j1)
+                arcs.append([0, j1 + 1, start_lit])
+                # Final arc from an arc to the dummy node.
+                arcs.append([j1 + 1, 0, ctx.model.NewBoolVar('%i is last job' % j1)])
+
+                for j2 in range(len(resource_intervals)):
+                    if j1 == j2:
+                        continue
+
+                    lit = ctx.model.NewBoolVar('%i follows %i' % (j2, j1))
+                    arcs.append([j1 + 1, j2 + 1, lit])
+
+                    # We add the reified precedence to link the literal with the
+                    # times of the two tasks.
+                    min_distance = distance_between_jobs(j1, j2)
+                    ctx.model.Add(ctx.circuit_starts[resource][j2] >=
+                              ctx.circuit_ends[resource][j1] + min_distance).OnlyEnforceIf(lit)
+
+            ctx.model.AddCircuit(arcs)
 
     def _make_constraints(self, ctx, job_id, task_id, task) -> None:
         resource, duration_time = task
@@ -112,6 +146,10 @@ class Plugin(BasePlugin):
 
         # Store the start for the solution.
         ctx.starts[job_id, task_id] = start
+
+        ctx.circuit_starts[resource].append(start)
+        ctx.circuit_ends[resource].append(end)
+        ctx.circuit_intervals[resource].append(interval)
 
         # Create alternative intervals.
         all_bool_vars = []

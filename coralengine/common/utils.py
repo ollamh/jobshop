@@ -198,3 +198,8 @@ def convert_solution(start_date, solution, datetime_format='%Y-%m-%d %H:%M:%S'):
             'end_date': (start_date + timedelta(hours=value.end)).strftime(datetime_format)
         }
     return output
+
+
+def distance_between_jobs(x: int, y: int):
+    """Returns the distance between tasks of job x and tasks of job y."""
+    return abs(x - y)
