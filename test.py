@@ -30,8 +30,10 @@ import collections
 
 from ortools.sat.python import cp_model
 from ortools.sat.python import visualization
+from coralengine.common.plotter import ResourcePlotter
 
 assigned_task_type = collections.namedtuple('assigned_task_type', 'start job index duration')
+AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
 
 
 def distance_between_jobs(x, y):
@@ -165,9 +167,25 @@ def jobshop_ft06_distance():
             sol_line_tasks += '\n'
             output += sol_line_tasks
             output += sol_line
+        solution = {}
+        for machine in all_machines:
+            assigned_jobs[machine].sort()
+            for assigned_task in assigned_jobs[machine]:
+                start_value = assigned_task.start
+                duration = assigned_task.duration
+                job_id = assigned_task.job
+                task_id = assigned_task.index
+                solution[job_id, task_id] = AssignedTaskType(
+                    machine=machine,
+                    start=start_value,
+                    duration=duration,
+                    end=start_value+duration
+                )
 
         # Finally print the solution found.
         print('Optimal Schedule Length: %i' % solver.ObjectiveValue())
         print(output)
+        plotter = ResourcePlotter(solution)
+        plotter.plot()
 
 jobshop_ft06_distance()
