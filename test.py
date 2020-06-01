@@ -29,6 +29,9 @@ from __future__ import print_function
 import collections
 
 from ortools.sat.python import cp_model
+from ortools.sat.python import visualization
+
+assigned_task_type = collections.namedtuple('assigned_task_type', 'start job index duration')
 
 
 def distance_between_jobs(x, y):
@@ -124,7 +127,47 @@ def jobshop_ft06_distance():
 
     # Output solution.
     if status == cp_model.OPTIMAL:
-        print('Optimal makespan: %i' % solver.ObjectiveValue())
+        jobs_data = []
+        for i in all_jobs:
+            local_data = []
+            for j in all_machines:
+                duration = durations[i][j]
+                machine = machines[i][j]
+                local_data.append((machine, duration))
+            jobs_data.append(local_data)
+        assigned_jobs = collections.defaultdict(list)
+        for job_id, job in enumerate(jobs_data):
+            for task_id, task in enumerate(job):
+                machine = task[0]
+                assigned_jobs[machine].append(
+                    assigned_task_type(
+                        start=solver.Value(all_tasks[job_id, task_id].start),
+                        job=job_id,
+                        index=task_id,
+                        duration=task[1]))
+        # Create per machine output lines.
+        output = ''
+        for machine in all_machines:
+            # Sort by starting time.
+            assigned_jobs[machine].sort()
+            sol_line_tasks = 'Machine ' + str(machine) + ': '
+            sol_line = '           '
+            for assigned_task in assigned_jobs[machine]:
+                name = 'job_%i_%i' % (assigned_task.job, assigned_task.index)
+                # Add spaces to output to align columns.
+                sol_line_tasks += '%-10s' % name
+                start = assigned_task.start
+                duration = assigned_task.duration
+                sol_tmp = '[%i,%i]' % (start, start + duration)
+                # Add spaces to output to align columns.
+                sol_line += '%-10s' % sol_tmp
+            sol_line += '\n'
+            sol_line_tasks += '\n'
+            output += sol_line_tasks
+            output += sol_line
 
+        # Finally print the solution found.
+        print('Optimal Schedule Length: %i' % solver.ObjectiveValue())
+        print(output)
 
 jobshop_ft06_distance()
