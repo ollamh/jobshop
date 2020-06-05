@@ -94,6 +94,14 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(ctx, job_id, task_id, task)
+        self._make_deadlines(ctx)
+
+    def _make_deadlines(self, ctx):
+        for job_id, job in enumerate(ctx.jobs):
+            deadline = 0
+            for task_id, task in enumerate(job['tasks']):
+                deadline += max(self.duration_buckets[job_id, task_id].keys())
+            ctx.model.Add(ctx.task_precedences[job_id][len(job['tasks']) - 1][0][1] <= deadline)
 
     def _make_constraints(self, ctx, job_id, task_id, task) -> None:
         resource, duration_time = task
@@ -101,7 +109,7 @@ class Plugin(BasePlugin):
         # all possible values between 0 and horizon minus duration
         start_times = self.start_times[resource] or [(0, ctx.horizon - duration_time)]
         # Create main interval for the task.
-        suffix_name = '_j%i_t%i' % (job_id, task_id)
+        suffix_name = ' job %i task %i MAIN' % (job_id, task_id)
         start = ctx.model.NewIntVarFromDomain(
             cp_model.Domain.FromIntervals(start_times), 'start' + suffix_name)
         duration = ctx.model.NewIntVar(duration_time, self.max_duration[job_id, task_id],
@@ -121,7 +129,7 @@ class Plugin(BasePlugin):
             # i = enumerate counter of all alternatives
             local_precendences = []
             for i, (l_duration, values) in enumerate(self.duration_buckets[job_id, task_id].items()):
-                alt_suffix = '_j%i_t%i_a%i' % (job_id, task_id, l_duration)
+                alt_suffix = ' job %i task %i alternative %i' % (job_id, task_id, l_duration)
                 hours = cp_model.Domain.FromValues(values)
                 l_start = ctx.model.NewIntVarFromDomain(
                     hours, 'start' + alt_suffix)
@@ -159,7 +167,8 @@ class Plugin(BasePlugin):
 
             # Select exactly one presence variable.
             ctx.model.Add(sum(all_bool_vars) == 1)
-            ctx.task_precedences[job_id][task_id].extend(local_precendences)
+            # ctx.task_precedences[job_id][task_id].extend(local_precendences)
+            ctx.task_precedences[job_id][task_id].append((start, end, 1))
         else:
             ctx.intervals_per_resources[resource].append(interval)
             ctx.presences[(job_id, task_id, 0)] = 1
@@ -184,9 +193,11 @@ class Plugin(BasePlugin):
         else:
             for current_task in current_tasks:
                 for previous_task in previous_tasks:
+                    _logger.info(f"Applying precedence constraint on {current_task[0]} >= {previous_task[1]}")
                     ctx.model.Add(
                         current_task[0] >= previous_task[1]
-                    ).OnlyEnforceIf([previous_task[2], current_task[2]])
+                    )#.OnlyEnforceIf([previous_task[2], current_task[2]])
+
 
     @staticmethod
     def _calculate_ranges(ranges) -> Dict:

@@ -70,13 +70,13 @@ class JuliagrafDemoTest(TestCase):
                     '3': [(0, 24)],
                     '4': [(0, 24)],
                 },
-                # 'T1': {
-                #     '0': [(0, 24)],
-                #     '1': [(0, 24)],
-                #     '2': [(0, 24)],
-                #     '3': [(0, 24)],
-                #     '4': [(0, 24)],
-                # },
+                'T1': {
+                    '0': [(0, 24)],
+                    '1': [(0, 24)],
+                    '2': [(0, 24)],
+                    '3': [(0, 24)],
+                    '4': [(0, 24)],
+                },
                 'T2': {
                     '0': [(0, 24)],
                     '1': [(0, 24)],
@@ -102,7 +102,6 @@ class JuliagrafDemoTest(TestCase):
         }
 
         self.jobs = [
-            {"tasks": [('ACC', 31), ('T1', 4)], "priority": 1},  # 8
             {"tasks": [('XEIK', 4), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 0
             {"tasks": [('XEIK', 7), ('BR', 9), ('T2', 3)], "priority": 1},  # 1
             {"tasks": [('XEIK', 4), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 2
@@ -111,7 +110,7 @@ class JuliagrafDemoTest(TestCase):
             {"tasks": [('GF', 3), ('XEIK', 5), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 5
             {"tasks": [('XEIK', 4), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 6
             {"tasks": [('WJPS', 22), ('T1', 3)], "priority": 1},  # 7
-
+            {"tasks": [('ACC', 31), ('T1', 4)], "priority": 1},  # 8
             {"tasks": [('F_XEIK', 1), ('T1', 6)], "priority": 1},  # 9
             {"tasks": [('GF', 3), ('WJPS', 18), ('WJPS', 18), ('T2', 3), ('T2', 3)], "priority": 1},  # 10
             {"tasks": [('GF', 3), ('WJPS', 22), ('T2', 3)], "priority": 1},  # 11

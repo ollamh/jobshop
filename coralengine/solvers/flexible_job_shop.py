@@ -126,7 +126,8 @@ class FlexibleJobShop:
         # Makespan objective
         # TODO: May be a different objective, let's consider it as another mixin method
         makespan = self.ctx.model.NewIntVar(0, self.ctx.horizon, 'makespan')
-        self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
+        # self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
+        self.ctx.model.AddMaxEquality(makespan, list(self.ctx.starts.values()))
         self.ctx.model.Minimize(makespan)
         # TODO: Check possible ways to define the order in which we take intervals,
         # TODO: choosing first the previous tasks in the task sequence, thus
@@ -174,6 +175,7 @@ class FlexibleJobShop:
 
                 for _, _, alt_id in filter(lambda presence: (presence[0], presence[1]) == (job_id, task_id), presences.keys()):
                     if solver.Value(presences[(job_id, task_id, alt_id)]):
+                        _logger.info(f"For job {job_id}, task {task_id} the alternative {alt_id} was selected")
                         machine = machine_presences[(job_id, task_id, alt_id, presences[(job_id, task_id, alt_id)])]
                         # [TODO]: check why intervals per resources is list
                         # interval = intervals_per_resources[(machine, job_id, task_id, alt_id)][0]
