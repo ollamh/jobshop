@@ -97,11 +97,16 @@ class Plugin(BasePlugin):
         self._make_deadlines(ctx)
 
     def _make_deadlines(self, ctx):
+        job_deadlines = {}
         for job_id, job in enumerate(ctx.jobs):
+            job_deadlines[job_id] = ctx.model.NewBoolVar(f'job_deadline_{job_id}')
             deadline = 0
             for task_id, task in enumerate(job['tasks']):
                 deadline += max(self.duration_buckets[job_id, task_id].keys())
-            ctx.model.Add(ctx.task_precedences[job_id][len(job['tasks']) - 1][0][1] <= deadline)
+            ctx.model.Add(
+                ctx.task_precedences[job_id][len(job['tasks']) - 1][0][1] <= deadline
+            ).OnlyEnforceIf(job_deadlines[job_id])
+        ctx.model.Add(sum(job_deadlines.values()) >= 80 * len(job_deadlines.keys()) // 100)
 
     def _make_constraints(self, ctx, job_id, task_id, task) -> None:
         resource, duration_time = task
