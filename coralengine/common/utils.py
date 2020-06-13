@@ -192,6 +192,8 @@ def convert_solution(start_date, solution, datetime_format='%Y-%m-%d %H:%M:%S'):
     :return: Dict
     """
     output = {}
+    if type(start_date) is str:
+        start_date = datetime.strptime(start_date, datetime_format)
     for key, value in solution.items():
         output[str(key)] = {
             'start_date': (start_date + timedelta(hours=value.start)).strftime(datetime_format),
