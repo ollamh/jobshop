@@ -73,6 +73,7 @@ class MyApplicationTest(TestCase):
         self.configuration['resource_calendar_start'] = "2020-04-06 09:00:00"
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
+        import pudb;pudb.set_trace()
 
     def test_capacity(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
@@ -81,7 +82,7 @@ class MyApplicationTest(TestCase):
 
     def test_priority(self):
         jobs = [
-            {"tasks": [('GF', 14)], "priority": 2},  # 4
+            {"taskgs": [('GF', 14)], "priority": 2},  # 4
             {"tasks": [('GF', 13)], "priority": 2},  # 2-3
             {"tasks": [('GF', 15)], "priority": 2},  # 2-3
             {"tasks": [('GF', 17)], "priority": 3}   # Goes first

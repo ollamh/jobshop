@@ -17,7 +17,7 @@ class Plugin(BasePlugin):
     def __init__(self, ctx, *args, **kwargs):
         self.ctx = ctx
         self._resource_calendar = self.ctx.configuration['resource_calendar']
-        self.tick = self.ctx.configuration.get('tick', 60)
+        self.tick = self.ctx.configuration.get('tick', 6)
         self._warmups = collections.defaultdict(lambda: 0)
         if self.ctx.configuration.get('warmups'):
             self._warmups.update(self.ctx.configuration['warmups'])
@@ -64,15 +64,20 @@ class Plugin(BasePlugin):
             self.resource_availability_periods[resource] = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
                 tick=self.tick, hours=self.horizon_per_resource[resource])
-
+            # TODO: CONVERT TO TICK multiply by 6 HERE
+            self.resource_availability_periods[resource] = [(i[0]*6, i[1]*6) for i in self.resource_availability_periods[resource]]
             # Task can't start on the last period hour
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
+        # TODO: CONVERT TO TICK multiply by 6 HERE
+        for job in self.ctx.jobs:
+            job['tasks'] = [(i[0], int(i[1] * 6)) for i in job['tasks']]
         # Recalculate horizon using resource calendar or take by default max value from horizon per resource
         self.ctx.horizon = self.calculate_horizon() or max(self.horizon_per_resource.values())
+        import pudb;pudb.set_trace()
 
     def calculate_horizon(self) -> int:
         horizon = 0
