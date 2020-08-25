@@ -127,7 +127,8 @@ class FlexibleJobShop:
         # TODO: May be a different objective, let's consider it as another mixin method
         makespan = self.ctx.model.NewIntVar(0, self.ctx.horizon, 'makespan')
         # self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
-        self.ctx.model.AddMaxEquality(makespan, list(self.ctx.starts.values()))
+        # self.ctx.model.AddMaxEquality(makespan, list(self.ctx.starts.values()))
+        self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
         self.ctx.model.Minimize(makespan)
         # TODO: Check possible ways to define the order in which we take intervals,
         # TODO: choosing first the previous tasks in the task sequence, thus
@@ -184,9 +185,9 @@ class FlexibleJobShop:
                         selected = alt_id
                         solution[job['index'], task_id] = AssignedTaskType(
                             machine=machine,
-                            start=start_value // 6,
-                            duration=duration // 6,
-                            end=end // 6
+                            start=start_value / 6,
+                            duration=duration / 6,
+                            end=end / 6
                         )
                         plotter_solution.append(
                             job['index'],

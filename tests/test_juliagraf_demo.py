@@ -135,7 +135,7 @@ class JuliagrafDemoTest(TestCase):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
         self.assertIsNotNone(fjs.solution)
-        self.assertEqual(fjs.solver.ObjectiveValue(), 223.0)
+        self.assertEqual(fjs.solver.ObjectiveValue(), 223.0 * 6)
 
     def test_plotter(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)

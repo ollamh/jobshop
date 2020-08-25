@@ -64,8 +64,6 @@ class Plugin(BasePlugin):
             self.resource_availability_periods[resource] = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
                 tick=self.tick, hours=self.horizon_per_resource[resource])
-            # TODO: CONVERT TO TICK multiply by 6 HERE
-            self.resource_availability_periods[resource] = [(i[0]*6, i[1]*6) for i in self.resource_availability_periods[resource]]
             # Task can't start on the last period hour
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource])
@@ -74,10 +72,9 @@ class Plugin(BasePlugin):
             self.range_count[resource] = res['range_count']
         # TODO: CONVERT TO TICK multiply by 6 HERE
         for job in self.ctx.jobs:
-            job['tasks'] = [(i[0], int(i[1] * 6)) for i in job['tasks']]
+            job['tasks'] = [(i[0], int(i[1] * self.tick)) for i in job['tasks']]
         # Recalculate horizon using resource calendar or take by default max value from horizon per resource
         self.ctx.horizon = self.calculate_horizon() or max(self.horizon_per_resource.values())
-        import pudb;pudb.set_trace()
 
     def calculate_horizon(self) -> int:
         horizon = 0
