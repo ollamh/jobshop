@@ -185,9 +185,9 @@ class FlexibleJobShop:
                         selected = alt_id
                         solution[job['index'], task_id] = AssignedTaskType(
                             machine=machine,
-                            start=start_value / 6,
-                            duration=duration / 6,
-                            end=end / 6
+                            start=start_value / self.ctx.tick,
+                            duration=duration / self.ctx.tick,
+                            end=end / self.ctx.tick
                         )
                         plotter_solution.append(
                             job['index'],

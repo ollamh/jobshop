@@ -108,7 +108,14 @@ Resource calendar methods:
 
     -- fjs.convert_solution()
 
+### Notes
+
+When choosing the right tick value, you need to see your data and tend to reduce the time waste. As an example,
+when you're dealing with software development, the minimum time period is an hour (or 30 minutes in some cases),
+so, tick here could be 1 or 2.
+On the other hand when the schedule is tend to be more precise, e.g. machine manufacturing process, the tick can
+be set to 4 or 6 (15 or 10 minutes) in order to reduce the time waste in case of multiple quick operations.   
+
 #TODO:
 - Resource calendar
-    - tick (reduce the minimal scheduling time window to 10 minutes)
-    - add resource stops as the list of datetimes + length in hours (2020-04-25 09:00, 4)
+    - add tasks fixed for a certain datetime as the list of datetimes + length in hours (2020-04-25 09:00, 4)
