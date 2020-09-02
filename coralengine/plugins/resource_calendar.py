@@ -97,7 +97,7 @@ class Plugin(BasePlugin):
             _logger.debug(f'Applying constraints to the {job_id}')
             for task_id, task in enumerate(job['tasks']):
                 self._make_constraints(ctx, job_id, task_id, task)
-        self._make_deadlines(ctx)
+        # self._make_deadlines(ctx)
 
     def _make_deadlines(self, ctx):
         job_deadlines = {}

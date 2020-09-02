@@ -78,7 +78,7 @@ class MyApplicationTest(TestCase):
     def test_capacity(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
-        self.assertEqual(fjs.solver.ObjectiveValue(), 88.0)
+        self.assertEqual(fjs.solver.ObjectiveValue() / 6, 88.0)
 
     def test_priority(self):
         jobs = [
@@ -148,7 +148,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
-        self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
+        self.assertEqual(fjs.solver.ObjectiveValue() / 6, 105.0)
 
     def test_multiple_tasks_with_capacity(self):
         self.configuration.update({
@@ -160,7 +160,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
-        self.assertEqual(fjs.solver.ObjectiveValue(), 78.0)
+        self.assertEqual(fjs.solver.ObjectiveValue() / 6, 78.0)
 
     def test_multiple_tasks_with_priority(self):
         self.configuration.update({
@@ -172,7 +172,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
-        self.assertEqual(fjs.solver.ObjectiveValue(), 105.0)
+        self.assertEqual(fjs.solver.ObjectiveValue() / 6, 105.0)
 
     def test_already_running_task(self):
         self.configuration.update({
@@ -184,7 +184,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
-        self.assertEqual(fjs.solver.ObjectiveValue(), 80.0)
+        self.assertEqual(fjs.solver.ObjectiveValue() / 6, 80.0)
         jobs_starts = sorted([(k, val.start) for k, val in fjs.solution.items()], key=lambda x: x[1])
         # First job, task is that running one
         self.assertEqual(jobs_starts[0][0], (0, 0))
@@ -214,7 +214,7 @@ class MyApplicationTest(TestCase):
         ]
         fjs = FlexibleJobShop(configuration, jobs)
         fjs.run()
-        self.assertAlmostEqual(fjs.solver.ObjectiveValue()/3, 12.0)
+        self.assertAlmostEqual(fjs.solver.ObjectiveValue() / 3, 12.0)
         solution = convert_solution(configuration['resource_calendar_start'], fjs.solution)
         self.assertDictEqual(solution,
                              {'(0, 0)': {'start_date': '2020-04-06 09:00:00',
