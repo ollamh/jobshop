@@ -22,7 +22,7 @@ def convert_to_date(date_string):
     return datetime.strptime(date_string, '%Y-%m-%d')
 
 
-def convert_date_to_period(start_date, date, tick=60):
+def convert_date_to_period(start_date, date, tick=6):
     """
     Convert date into a planning period
     :param start_date: Reference date of planning period start
@@ -30,7 +30,7 @@ def convert_date_to_period(start_date, date, tick=60):
     :param tick: a planning period unit (default is 60 minutes)
     :return: Number of planning period units between start date and date
     """
-    tick = timedelta(minutes=tick)
+    tick = timedelta(minutes=60 // tick)
     result = math.ceil(float(
         (date - start_date).total_seconds()) / tick.total_seconds()) if date else 0
     return result
@@ -123,7 +123,7 @@ def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours:
 
 
 def get_resource_schedule(start_date, department, schedules, days=1, tick=None, hours=None, extra=None, breaks=None):
-    tick = tick or 60
+    tick = tick or 6
     if department not in schedules:
         return []
     results = []
@@ -133,7 +133,7 @@ def get_resource_schedule(start_date, department, schedules, days=1, tick=None, 
         department_schedule = get_recurrent_schedule(start_date, schedules[department], days=days)
     for period_start_date, period_length in department_schedule:
         converted_period_start = convert_date_to_period(start_date, period_start_date, tick=tick)
-        converted_period_end = converted_period_start + period_length * 60 // tick
+        converted_period_end = converted_period_start + period_length * tick
         logger.debug(f'Got converted period for {start_date} and {period_start_date}:'
                      f' {converted_period_start} - {converted_period_end}')
         if converted_period_start > 0:

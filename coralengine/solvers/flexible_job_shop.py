@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # python imports
-from datetime import datetime
+import math
 from ortools.sat.python import cp_model
 from sortedcontainers import SortedList
 import collections
@@ -33,6 +33,10 @@ CONFIGURATION = {
     'warmups': {'GF': 0, 'BN': 0},
     'shutdowns': {'GF': 0, 'BN': 0}
 }
+
+
+class InvalidConfiguration(BaseException):
+    pass
 
 
 class Context:
@@ -92,6 +96,8 @@ class FlexibleJobShop:
             CapacityPlugin
         ]
 
+        self.validate_configuration(configuration)
+
         self.ctx = Context()
         self.ctx.configuration = deepcopy(configuration)
         self.ctx.jobs = deepcopy(jobs)
@@ -106,6 +112,13 @@ class FlexibleJobShop:
         # Plugin init
         for plugin_class in self.plugin_classes:
             self.plugins.append(plugin_class(self.ctx, *args, **kwargs))
+
+    @staticmethod
+    def validate_configuration(configuration):
+        # Tick has to be integer portion of an hour
+        tick = configuration.get('tick') or 6
+        if 60 // tick != math.ceil(60 / tick):
+            raise InvalidConfiguration(f'Tick {tick} is not a divisor of an hour')
 
     def __run_on_plugins(self, method, *args, **kwargs):
         results = {}
@@ -127,7 +140,8 @@ class FlexibleJobShop:
         # TODO: May be a different objective, let's consider it as another mixin method
         makespan = self.ctx.model.NewIntVar(0, self.ctx.horizon, 'makespan')
         # self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
-        self.ctx.model.AddMaxEquality(makespan, list(self.ctx.starts.values()))
+        # self.ctx.model.AddMaxEquality(makespan, list(self.ctx.starts.values()))
+        self.ctx.model.AddMaxEquality(makespan, self.ctx.job_ends)
         self.ctx.model.Minimize(makespan)
         # TODO: Check possible ways to define the order in which we take intervals,
         # TODO: choosing first the previous tasks in the task sequence, thus
@@ -184,9 +198,9 @@ class FlexibleJobShop:
                         selected = alt_id
                         solution[job['index'], task_id] = AssignedTaskType(
                             machine=machine,
-                            start=start_value,
-                            duration=duration,
-                            end=end
+                            start=start_value / self.ctx.tick,
+                            duration=duration / self.ctx.tick,
+                            end=end / self.ctx.tick
                         )
                         plotter_solution.append(
                             job['index'],

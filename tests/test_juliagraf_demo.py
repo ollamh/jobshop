@@ -102,7 +102,7 @@ class JuliagrafDemoTest(TestCase):
         }
 
         self.jobs = [
-            {"tasks": [('XEIK', 4), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 0
+            {"tasks": [('XEIK', 4), ('F_XEIK', 0.5), ('T2', 2)], "priority": 1},  # 0
             {"tasks": [('XEIK', 7), ('BR', 9), ('T2', 3)], "priority": 1},  # 1
             {"tasks": [('XEIK', 4), ('F_XEIK', 1), ('T2', 2)], "priority": 1},  # 2
             {"tasks": [('BR', 57), ('BR', 2), ('T2', 9)], "priority": 1},  # 3
@@ -135,7 +135,7 @@ class JuliagrafDemoTest(TestCase):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
         self.assertIsNotNone(fjs.solution)
-        self.assertEqual(fjs.solver.ObjectiveValue(), 223.0)
+        self.assertEqual(fjs.solver.ObjectiveValue(), 223.0 * 6)
 
     def test_plotter(self):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
