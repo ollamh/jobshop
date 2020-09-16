@@ -111,3 +111,15 @@ https://groups.google.com/forum/?hl=en#!searchin/or-tools-discuss/FlexibleJobSho
 https://www.slideshare.net/PhilippeLaborie/conditional-interval-variables-a-powerful-concept-for-modeling-and-solving-complex-scheduling-problems
 https://github.com/google/or-tools/issues/1223
 10. Maintenance time https://github.com/google/or-tools/issues/897
+
+
+
+
+Tasks pre-defined:
+
+1. From the schedule prespective pre-defined tasks are considered as the N/A slots, e.g. we remove them from the available
+slots for the resource. Each task input is converted from datetime into period values according to the resource calendar.
+2. From the tasks chain inside the job, we do not set alternative intervals for the task, but the constraints are applied
+based on the task start/finish period values. E.g. (task prev end) < (predefined task start) & (task next start) > (predefined task end).
+3. We can't add the predefined task duration when calculating the buckets for the other tasks for this resource unlike we do for a
+pauses in the calendar.
