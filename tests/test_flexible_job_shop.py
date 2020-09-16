@@ -4,7 +4,7 @@ from copy import deepcopy
 from unittest import TestCase
 
 from coralengine.common.utils import get_solution_by_resource, convert_solution
-from coralengine.solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType
+from coralengine.solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType, InvalidConfiguration
 
 
 class MyApplicationTest(TestCase):
@@ -221,3 +221,11 @@ class MyApplicationTest(TestCase):
                                 'end_date': '2020-04-06 10:20:00'},
                              '(1, 0)': {'start_date': '2020-04-06 10:20:00',
                                 'end_date': '2020-04-06 12:00:00'}})
+
+    def test_bad_tick_configuration(self):
+        configuration = deepcopy(self.configuration)
+        configuration.update({
+            'tick': 8
+        })
+        with self.assertRaises(InvalidConfiguration):
+            fjs = FlexibleJobShop(configuration, self.jobs)
