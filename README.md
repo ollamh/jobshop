@@ -119,3 +119,5 @@ be set to 4 or 6 (15 or 10 minutes) in order to reduce the time waste in case of
 #TODO:
 - Resource calendar
     - add tasks fixed for a certain datetime as the list of datetimes + length in hours (2020-04-25 09:00, 4)
+- Find a solution to reduce total time for a single job to free some space for a consequent tasks for the same 
+resource (commented out the soft deadlines functionality as it was causing infeasible solution in certain conditions)
