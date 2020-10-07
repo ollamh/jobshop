@@ -124,6 +124,7 @@ def get_recurrent_schedule_by_hours(start_date: datetime, schedule: dict, hours:
 
 def get_resource_schedule(start_date, department, schedules, days=1, tick=None, hours=None, extra=None, breaks=None):
     tick = tick or 6
+    breaks_periods = []
     if department not in schedules:
         return []
     results = []
@@ -131,16 +132,28 @@ def get_resource_schedule(start_date, department, schedules, days=1, tick=None, 
         department_schedule = get_recurrent_schedule_by_hours(start_date, schedules[department], hours)
     else:
         department_schedule = get_recurrent_schedule(start_date, schedules[department], days=days)
+    if breaks:
+        for brk in breaks:
+            breaks_periods.append(
+                (
+                    convert_date_to_period(start_date, brk.start, tick=tick),
+                    convert_date_to_period(start_date, brk.end, tick=tick)
+                )
+            )
     for period_start_date, period_length in department_schedule:
         converted_period_start = convert_date_to_period(start_date, period_start_date, tick=tick)
         converted_period_end = converted_period_start + period_length * tick
         logger.debug(f'Got converted period for {start_date} and {period_start_date}:'
                      f' {converted_period_start} - {converted_period_end}')
         if converted_period_start > 0:
-            results.append((converted_period_start, converted_period_end))
+            converted_period = [(converted_period_start, converted_period_end)]
         else:
             if converted_period_end > 0:
-                results.append((0, converted_period_end))
+                converted_period = [(0, converted_period_end)]
+            else:
+                continue
+        converted_period = get_periods_without_breaks(converted_period, breaks_periods)
+        results.extend(converted_period)
     results = sorted(results, key=lambda x: x[0])
     return combine_ranges(results)
 
@@ -168,6 +181,43 @@ def combine_ranges(ranges: List) -> List:
     if candidate:
         output.append(candidate)
     return output
+
+
+def get_periods_without_breaks(periods: List[tuple], breaks: List[tuple]) -> List[tuple]:
+    """
+    Remove breaks from periods
+    :param periods: List of tuples
+    :param breaks: List of tuples
+    :return: List of tuples
+    """
+    breaks = sorted(breaks, key=lambda x: x[0])
+    for break_period in breaks:
+        remaining_periods = subtract_ranges(periods[-1], break_period)
+        periods = remaining_periods or periods
+    return list(filter(lambda x: x[1] - x[0] > 0, periods))
+
+
+def subtract_ranges(range1, range2):
+    """
+    Subtraction of lesser range from the greater range in case of intersection, e.g.
+        either range1 is inside range2
+        or range2 is inside range1
+    :param range1: Tuple (start, end)
+    :param range2: Tuple (start, end)
+    :return: List of tuples containing intersection of a remaining ranges from subtraction
+    """
+    st1, end1 = range1
+    st2, end2 = range2
+    if st1 >= st2 and end1 <= end2:
+        return [(st2, st1), (end1, end2)]
+    elif st2 >= st1 and end2 <= end1:
+        return [(st1, st2), (end2, end1)]
+    elif end2 >= end1 >= st2 >= st1:
+        return [(st1, st2), (end1, end2)]
+    elif end1 >= end2 >= st1 >= st2:
+        return [(st2, st1), (end2, end1)]
+    else:
+        return []
 
 
 def get_solution_by_resource(solution, resource):
@@ -200,3 +250,20 @@ def convert_solution(start_date, solution, datetime_format='%Y-%m-%d %H:%M:%S'):
             'end_date': (start_date + timedelta(hours=value.end)).strftime(datetime_format)
         }
     return output
+
+
+def find_horizon_per_resource(jobs) -> dict:
+    """
+    Get total number of hours of work required from the resource.
+    This is the first approach for the resource availability calculation
+    :return: Dict
+    """
+    horizon = defaultdict(lambda: 0)
+
+    for job in jobs:
+        hour_counter = 0
+        for resource, task_duration in job['tasks']:
+            hour_counter += task_duration
+            horizon[resource] += hour_counter
+
+    return horizon

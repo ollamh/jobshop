@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from ..common.utils import get_resource_schedule, convert_to_datetime
+from ..common.utils import get_resource_schedule, convert_to_datetime, find_horizon_per_resource
 
 from .base import BasePlugin
 
@@ -26,7 +26,10 @@ class Plugin(BasePlugin):
         self._shutdowns = collections.defaultdict(lambda: 0)
         if self.ctx.configuration.get('shutdowns'):
             self._shutdowns.update(self.ctx.configuration['shutdowns'])
-        self._start_date = convert_to_datetime(self.ctx.configuration['resource_calendar_start']) or datetime.now()
+        # Take start date from jobs info or from existing configuration or NOW
+        self._start_date = convert_to_datetime(
+            self.ctx.resource_calendar_start or self.ctx.configuration['resource_calendar_start']
+        ) or datetime.now()
         self.start_times = collections.defaultdict(list)
         # Global storage of variables.
         self.ctx.intervals_per_resources = collections.defaultdict(list)
@@ -47,12 +50,14 @@ class Plugin(BasePlugin):
         self.max_duration = collections.defaultdict(lambda: collections.defaultdict(int))
 
     def __prepare_calendar(self, jobs):
-        self.horizon_per_resource = self._find_horizon_per_resource(jobs)
+        self.horizon_per_resource = find_horizon_per_resource(jobs)
         resource_hours = {}
         for resource, resource_calendar in self._resource_calendar.items():
             resource_hours[resource] = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
-                tick=self.ctx.tick, hours=self.horizon_per_resource[resource])
+                tick=self.ctx.tick, hours=self.horizon_per_resource[resource],
+                breaks=self.ctx.fixed_tasks
+            )
 
         try:
             max_hours = max([x[-1][1] for x in resource_hours.values()])
@@ -267,19 +272,3 @@ class Plugin(BasePlugin):
             if l_duration > max_duration:
                 max_duration = l_duration
         self.max_duration[job_id, task_id] = max_duration
-
-    def _find_horizon_per_resource(self, jobs) -> dict:
-        """
-        Get total number of hours of work required from the resource.
-        This is the first approach for the resource availability calculation
-        :return: Dict
-        """
-        horizon = collections.defaultdict(lambda: 0)
-
-        for job in jobs:
-            hour_counter = 0
-            for resource, task_duration in job['tasks']:
-                hour_counter += task_duration
-                horizon[resource] += hour_counter
-
-        return horizon

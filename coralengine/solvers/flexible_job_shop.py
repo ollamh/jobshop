@@ -22,6 +22,7 @@ from ..plugins.priority import Plugin as PriorityPlugin
 import logging
 _logger = logging.getLogger(__name__)
 
+FixedTaskType = collections.namedtuple('FixedTaskType', 'job task machine start end')
 TaskType = collections.namedtuple('TaskType', 'start end interval')
 AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
 TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
@@ -100,7 +101,9 @@ class FlexibleJobShop:
 
         self.ctx = Context()
         self.ctx.configuration = deepcopy(configuration)
-        self.ctx.jobs = deepcopy(jobs)
+        self.ctx.jobs = deepcopy(jobs['jobs'])
+        self.ctx.fixed_tasks = [FixedTaskType(*i) for i in deepcopy(jobs.get('fixed_tasks', []))]
+        self.ctx.resource_calendar_start = jobs.get('resource_calendar_start')
         self.ctx.resources = self.ctx.configuration['resources']
 
         self.ctx.model = cp_model.CpModel()

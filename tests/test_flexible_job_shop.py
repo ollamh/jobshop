@@ -63,12 +63,14 @@ class MyApplicationTest(TestCase):
         }
 
         # TODO: Currently we set duration time in hours for easier testing
-        self.jobs = [
-            {"tasks": [('GF', 14)], "priority": 1},
-            {"tasks": [('GF', 13)], "priority": 1},
-            {"tasks": [('GF', 15)], "priority": 1},
-            {"tasks": [('GF', 17)], "priority": 1}
-        ]
+        self.jobs = {
+            'jobs': [
+                {"tasks": [('GF', 14)], "priority": 1},
+                {"tasks": [('GF', 13)], "priority": 1},
+                {"tasks": [('GF', 15)], "priority": 1},
+                {"tasks": [('GF', 17)], "priority": 1}
+            ]
+        }
 
     def test_resource_calendar_start_string(self):
         self.configuration['resource_calendar_start'] = "2020-04-06 09:00:00"
@@ -81,12 +83,13 @@ class MyApplicationTest(TestCase):
         self.assertEqual(fjs.solver.ObjectiveValue() / 6, 88.0)
 
     def test_priority(self):
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14)], "priority": 2},  # 4
             {"tasks": [('GF', 13)], "priority": 2},  # 2-3
             {"tasks": [('GF', 15)], "priority": 2},  # 2-3
             {"tasks": [('GF', 17)], "priority": 3}   # Goes first
-        ]
+        ]}
         configuration = deepcopy(self.configuration)
         configuration.update({
             'capacity': {}
@@ -98,12 +101,13 @@ class MyApplicationTest(TestCase):
         self.assertEqual(jobs_starts[0], (3, 9))
 
     def test_priority_capacity_two(self):
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14)], "priority": 2},  # 4
             {"tasks": [('GF', 13)], "priority": 2},  # 2-3
             {"tasks": [('GF', 15)], "priority": 2},  # 2-3
             {"tasks": [('GF', 17)], "priority": 3}   # Goes first
-        ]
+        ]}
         configuration = deepcopy(self.configuration)
         configuration.update({
             'capacity': {'GF': 2}
@@ -142,10 +146,11 @@ class MyApplicationTest(TestCase):
         self.configuration.update({
             'capacity': {'GF': 1, 'BV': 1}
         })
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
-        ]
+        ]}
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue() / 6, 105.0)
@@ -154,10 +159,11 @@ class MyApplicationTest(TestCase):
         self.configuration.update({
             'capacity': {'GF': 2, 'BV': 1}
         })
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 1},
-        ]
+        ]}
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue() / 6, 78.0)
@@ -166,10 +172,11 @@ class MyApplicationTest(TestCase):
         self.configuration.update({
             'capacity': {'GF': 1, 'BV': 1}
         })
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14), ('BV', 18)], "priority": 1},
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
-        ]
+        ]}
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue() / 6, 105.0)
@@ -178,10 +185,11 @@ class MyApplicationTest(TestCase):
         self.configuration.update({
             'capacity': {'GF': 1, 'BV': 1}
         })
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 14), ('BV', 18)], "priority": 1, "running": {"time_left": 4}},
             {"tasks": [('GF', 15), ('BV', 20)], "priority": 2},
-        ]
+        ]}
         fjs = FlexibleJobShop(self.configuration, jobs)
         fjs.run()
         self.assertEqual(fjs.solver.ObjectiveValue() / 6, 80.0)
@@ -207,11 +215,12 @@ class MyApplicationTest(TestCase):
             'tick': 3,
             'capacity': {}
         })
-        jobs = [
+        jobs = {
+            'jobs':[
             {"tasks": [('GF', 1.3)], "priority": 1},
             # 1h30m will be converted to 1h40m due to the tick being 20 minutes
             {"tasks": [('GF', 1.5)], "priority": 1}
-        ]
+        ]}
         fjs = FlexibleJobShop(configuration, jobs)
         fjs.run()
         self.assertAlmostEqual(fjs.solver.ObjectiveValue() / 3, 12.0)
@@ -229,3 +238,30 @@ class MyApplicationTest(TestCase):
         })
         with self.assertRaises(InvalidConfiguration):
             fjs = FlexibleJobShop(configuration, self.jobs)
+
+    def test_jobs_resource_calendar_start(self):
+        jobs = deepcopy(self.jobs)
+        jobs.update({
+            'resource_calendar_start': datetime(2020, 5, 5)
+        })
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.run()
+        solution = convert_solution(jobs['resource_calendar_start'], fjs.solution)
+        self.assertEqual(solution, {
+            '(0, 0)': {
+                'start_date': '2020-05-06 17:00:00',
+                'end_date': '2020-05-08 15:00:00'
+            },
+            '(1, 0)': {
+                'start_date': '2020-05-05 09:00:00',
+                'end_date': '2020-05-06 15:00:00'
+            },
+            '(2, 0)': {
+                'start_date': '2020-05-05 09:00:00',
+                'end_date': '2020-05-06 17:00:00'
+            },
+            '(3, 0)': {
+                'start_date': '2020-05-06 15:00:00',
+                'end_date': '2020-05-08 16:00:00'
+            }
+        })
