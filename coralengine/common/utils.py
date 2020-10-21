@@ -155,7 +155,7 @@ def get_resource_schedule(start_date, department, schedules, days=1, tick=None, 
         converted_period = get_periods_without_breaks(converted_period, breaks_periods)
         results.extend(converted_period)
     results = sorted(results, key=lambda x: x[0])
-    return combine_ranges(results)
+    return combine_ranges(results), breaks_periods
 
 
 def combine_ranges(ranges: List) -> List:
@@ -192,7 +192,7 @@ def get_periods_without_breaks(periods: List[tuple], breaks: List[tuple]) -> Lis
     """
     breaks = sorted(breaks, key=lambda x: x[0])
     for break_period in breaks:
-        remaining_periods = subtract_ranges(periods[-1], break_period)
+        remaining_periods = subtract_from_main_range(periods[-1], break_period)
         periods = remaining_periods or periods
     return list(filter(lambda x: x[1] - x[0] > 0, periods))
 
@@ -218,6 +218,48 @@ def subtract_ranges(range1, range2):
         return [(st2, st1), (end2, end1)]
     else:
         return []
+
+
+def is_intersected(range1: tuple, range2: tuple) -> bool:
+    """
+    Check if two intervals are intersected
+    :param range1: Tuple (start, end)
+    :param range2: Tuple (start, end)
+    :return: True/False
+    """
+    st1, end1 = range1
+    st2, end2 = range2
+    if end1 < st2 or st1 > end2:
+        return False
+    return True
+
+
+def subtract_from_main_range(main_range, break_range):
+    """
+    Subtraction of a break range from the main range in case of intersection, e.g.
+        either main range is inside break range
+        or break is inside main range
+        or two intersections between those
+    :param main_range: Tuple (start, end)
+    :param break_range: Tuple (start, end)
+    :return: List of tuples containing intersection of a remaining ranges from subtraction
+    """
+    if not main_range:
+        return []
+    main_st, main_end = main_range
+    break_st, break_end = break_range
+    # Main inside break -> no output
+    if main_st >= break_st and main_end <= break_end:
+        return []
+    elif break_st >= main_st and break_end <= main_end:
+        return [(main_st, break_st), (break_end, main_end)]
+    elif break_end >= main_end >= break_st >= main_st:
+        return [(main_st, break_st)]
+    elif main_end >= break_end >= main_st >= break_st:
+        return [(break_end, main_end)]
+    else:
+        return []
+
 
 
 def get_solution_by_resource(solution, resource):

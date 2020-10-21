@@ -153,9 +153,20 @@ class JuliagrafDemoTest(TestCase):
         jobs.update({
             'fixed_tasks': [
                 (None, None, 'GF', datetime(2020, 5, 4, 11, 0, 0), datetime(2020, 5, 4, 13, 0, 0)),
-                (5, 0, None, datetime(2020, 5, 5, 9, 30, 0), datetime(2020, 5, 5, 13, 30, 0))
+                (None, None, 'GF', datetime(2020, 5, 5, 9, 30, 0), datetime(2020, 5, 5, 13, 30, 0))
+            ],
+            'jobs': [
+                {"tasks": [('GF', 3)], "priority": 1},  # 0
+                {"tasks": [('GF', 4)], "priority": 1},  # 1
+                {"tasks": [('GF', 4)], "priority": 1},  # 2
             ],
             'resource_calendar_start': datetime(2020, 5, 4)
         })
-        fjs = FlexibleJobShop(self.configuration, jobs)
+        configuration = deepcopy(self.configuration)
+        configuration.update({
+            'capacity': {}
+        })
+        fjs = FlexibleJobShop(configuration, jobs)
         fjs.run()
+        plotter = ResourcePlotter(fjs.solution)
+        plotter.plot()

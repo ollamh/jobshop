@@ -1,4 +1,5 @@
 import collections
+import functools
 import math
 
 from typing import Dict
@@ -6,7 +7,12 @@ from datetime import datetime, timedelta
 
 from ortools.sat.python import cp_model
 
-from ..common.utils import get_resource_schedule, convert_to_datetime, find_horizon_per_resource
+from ..common.utils import (
+    get_resource_schedule,
+    convert_to_datetime,
+    is_intersected,
+    find_horizon_per_resource
+)
 
 from .base import BasePlugin
 
@@ -53,7 +59,7 @@ class Plugin(BasePlugin):
         self.horizon_per_resource = find_horizon_per_resource(jobs)
         resource_hours = {}
         for resource, resource_calendar in self._resource_calendar.items():
-            resource_hours[resource] = get_resource_schedule(
+            resource_hours[resource], _ = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
                 tick=self.ctx.tick, hours=self.horizon_per_resource[resource],
                 breaks=self.ctx.fixed_tasks
@@ -68,12 +74,12 @@ class Plugin(BasePlugin):
             self.horizon_per_resource[resource] += max_hours
 
         for resource in self._resource_calendar.keys():
-            self.resource_availability_periods[resource] = get_resource_schedule(
+            self.resource_availability_periods[resource], breaks_periods = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
-                tick=self.ctx.tick, hours=self.horizon_per_resource[resource])
+                tick=self.ctx.tick, hours=self.horizon_per_resource[resource], breaks=self.ctx.fixed_tasks)
             # Task can't start on the last period hour
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
-            res = self._calculate_ranges(self.resource_availability_periods[resource])
+            res = self._calculate_ranges(self.resource_availability_periods[resource], breaks=breaks_periods)
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
@@ -211,9 +217,8 @@ class Plugin(BasePlugin):
                         current_task[0] >= previous_task[1]
                     )#.OnlyEnforceIf([previous_task[2], current_task[2]])
 
-
     @staticmethod
-    def _calculate_ranges(ranges) -> Dict:
+    def _calculate_ranges(ranges, breaks=None) -> Dict:
         spacing_range = {}
         non_pacing_range = {}
         range_count = 0
@@ -222,11 +227,20 @@ class Plugin(BasePlugin):
             range_count = range_id
             if range_id == 0:
                 previous_range = rang[1]
-                non_pacing_range[0] = 0
+                non_pacing_range[0] = (0, True)
             else:
-                non_pacing_range[range_id] = rang[0] - previous_range
+                # Partial function prepared for a check for intersection between non pacing range
+                # and the breaks periods. Example of a functional programming
+                is_intersected_partial = functools.partial(is_intersected, (previous_range, rang[0]))
+                non_pacing_range[range_id] = (
+                    rang[0] - previous_range,
+                    # Check if any of the is_intersected check function returns True.
+                    # Means that we can't use this non-pacing range as a bridge between
+                    # two pacing ranges
+                    not any(map(is_intersected_partial, breaks))
+                )
                 previous_range = rang[1]
-        non_pacing_range[range_id + 1] = 0
+        non_pacing_range[range_id + 1] = (0, True)
 
         return {
             'spacing_range': spacing_range,
@@ -255,11 +269,13 @@ class Plugin(BasePlugin):
                         duration_time + self._warmups[resource] + self._shutdowns[resource]].append(i)
                     sum_pacing = 0
                 else:
+                    if not non_pacing_ranges[range_id + 1][1]:
+                        break
                     remaining = duration_time + self._warmups[resource] + self._shutdowns[resource] - (rang[1] - i)
                     for j in range((range_id + 1), range_count + 1):
                         if remaining <= ranges[j][1] - ranges[j][0]:
                             for z in range(range_id, j):
-                                sum_pacing = (sum_pacing + self._shutdowns[resource] + non_pacing_ranges[z + 1] +
+                                sum_pacing = (sum_pacing + self._shutdowns[resource] + non_pacing_ranges[z + 1][0] +
                                               self._warmups[resource])
                             self.duration_buckets[job_id, task_id][duration_time + sum_pacing].append(i)
                             break
