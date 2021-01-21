@@ -125,10 +125,10 @@ class MyApplicationTest(TestCase):
 
     def test_convert_solution(self):
         solution = {
-            (0, 0): AssignedTaskType(machine='GF', start=41, duration=46, end=87),
-            (1, 0): AssignedTaskType(machine='GF', start=185, duration=44, end=229),
-            (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41),
-            (3, 0): AssignedTaskType(machine='GF', start=87, duration=98, end=185)
+            (0, 0): AssignedTaskType(machine='GF', start=41, duration=46, end=87, metadata=None),
+            (1, 0): AssignedTaskType(machine='GF', start=185, duration=44, end=229, metadata=None),
+            (2, 0): AssignedTaskType(machine='GF', start=9, duration=32, end=41, metadata=None),
+            (3, 0): AssignedTaskType(machine='GF', start=87, duration=98, end=185, metadata=None)
         }
         output = convert_solution(self.configuration['resource_calendar_start'], solution)
         self.assertDictEqual(output, {
@@ -193,13 +193,12 @@ class MyApplicationTest(TestCase):
         fjs = FlexibleJobShop(self.configuration, self.jobs)
         fjs.run()
         gf_tasks = get_solution_by_resource(fjs.solution, 'GF')
-        self.assertListEqual(
-            gf_tasks,
-            [(0, 0, AssignedTaskType(machine='GF', start=9, duration=31, end=40)),
-             (1, 0, AssignedTaskType(machine='GF', start=9, duration=30, end=39)),
-             (3, 0, AssignedTaskType(machine='GF', start=39, duration=49, end=88)),
-             (2, 0, AssignedTaskType(machine='GF', start=40, duration=47, end=87))]
-        )
+        self.assertListEqual(gf_tasks, [
+            (0, 0, AssignedTaskType(machine='GF', start=9, duration=31, end=40, metadata=None)),
+            (1, 0, AssignedTaskType(machine='GF', start=9, duration=30, end=39, metadata=None)),
+            (3, 0, AssignedTaskType(machine='GF', start=39, duration=49, end=88, metadata=None)),
+            (2, 0, AssignedTaskType(machine='GF', start=40, duration=47, end=87, metadata=None))
+        ])
 
     def test_tick(self):
         configuration = deepcopy(self.configuration)
