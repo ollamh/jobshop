@@ -195,8 +195,13 @@ def convert_solution(start_date, solution, datetime_format='%Y-%m-%d %H:%M:%S'):
     if type(start_date) is str:
         start_date = datetime.strptime(start_date, datetime_format)
     for key, value in solution.items():
-        output[str(key)] = {
+        res = {
             'start_date': (start_date + timedelta(hours=value.start)).strftime(datetime_format),
             'end_date': (start_date + timedelta(hours=value.end)).strftime(datetime_format)
         }
+
+        if value.metadata:
+            res.update({'metadata': value.metadata})
+        output[str(key)] = res
+
     return output

@@ -23,7 +23,7 @@ import logging
 _logger = logging.getLogger(__name__)
 
 TaskType = collections.namedtuple('TaskType', 'start end interval')
-AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
+AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end metadata')
 TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
 
 
@@ -200,7 +200,8 @@ class FlexibleJobShop:
                             machine=machine,
                             start=start_value / self.ctx.tick,
                             duration=duration / self.ctx.tick,
-                            end=end / self.ctx.tick
+                            end=end / self.ctx.tick,
+                            metadata=self.ctx.jobs[job_id].get('metadata', None)
                         )
                         plotter_solution.append(
                             job['index'],

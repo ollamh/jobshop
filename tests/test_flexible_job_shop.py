@@ -229,3 +229,24 @@ class MyApplicationTest(TestCase):
         })
         with self.assertRaises(InvalidConfiguration):
             fjs = FlexibleJobShop(configuration, self.jobs)
+
+    def test_metadata(self):
+        jobs = [
+            {"tasks": [('GF', 14)], "priority": 1, "metadata": {'source_id': 27}},
+            {"tasks": [('GF', 13)], "priority": 1}
+        ]
+
+        fjs = FlexibleJobShop(self.configuration, jobs)
+        fjs.run()
+        solution = convert_solution(self.configuration['resource_calendar_start'], fjs.solution)
+        self.assertDictEqual(solution, {
+            '(0, 0)': {
+                'start_date': '2020-04-06 09:00:00',
+                'end_date': '2020-04-07 16:00:00',
+                'metadata': {'source_id': 27}
+            },
+            '(1, 0)': {
+                'start_date': '2020-04-06 09:00:00',
+                'end_date': '2020-04-07 15:00:00'
+            }
+        })
