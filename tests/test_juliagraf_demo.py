@@ -164,7 +164,8 @@ class JuliagrafDemoTest(TestCase):
         })
         configuration = deepcopy(self.configuration)
         configuration.update({
-            'capacity': {}
+            'capacity': {},
+            'tick': 1
         })
         fjs = FlexibleJobShop(configuration, jobs)
         fjs.run()

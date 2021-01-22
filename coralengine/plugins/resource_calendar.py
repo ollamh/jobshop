@@ -222,6 +222,8 @@ class Plugin(BasePlugin):
         spacing_range = {}
         non_pacing_range = {}
         range_count = 0
+        previous_range = 0
+        range_id = 0
         for range_id, rang in enumerate(ranges):
             spacing_range[range_id] = rang[1] - rang[0]
             range_count = range_id
@@ -260,7 +262,6 @@ class Plugin(BasePlugin):
         ranges = self.resource_availability_periods[resource]
         non_pacing_ranges = self.resource_non_pacing_ranges[resource]
         range_count = self.range_count[resource]
-
         for range_id, rang in enumerate(ranges):
             for i in range(rang[0], rang[1]):
                 sum_pacing = 0
@@ -270,14 +271,20 @@ class Plugin(BasePlugin):
                     sum_pacing = 0
                 else:
                     if not non_pacing_ranges[range_id + 1][1]:
+                        # If we can't use next pacing range we just stop calculating this bucket, it is unusable
                         break
                     remaining = duration_time + self._warmups[resource] + self._shutdowns[resource] - (rang[1] - i)
                     for j in range((range_id + 1), range_count + 1):
+                        non_pacing_check_failed = False
                         if remaining <= ranges[j][1] - ranges[j][0]:
                             for z in range(range_id, j):
+                                if not non_pacing_ranges[z + 1][1]:
+                                    non_pacing_check_failed = True
+                                    break
                                 sum_pacing = (sum_pacing + self._shutdowns[resource] + non_pacing_ranges[z + 1][0] +
                                               self._warmups[resource])
-                            self.duration_buckets[job_id, task_id][duration_time + sum_pacing].append(i)
+                            if not non_pacing_check_failed:
+                                self.duration_buckets[job_id, task_id][duration_time + sum_pacing].append(i)
                             break
                         else:
                             remaining = remaining - (ranges[j][1] - ranges[j][0])
