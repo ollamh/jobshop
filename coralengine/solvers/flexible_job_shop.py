@@ -22,7 +22,7 @@ from ..plugins.priority import Plugin as PriorityPlugin
 import logging
 _logger = logging.getLogger(__name__)
 
-FixedTaskType = collections.namedtuple('FixedTaskType', 'job task machine start end')
+FixedTaskType = collections.namedtuple('FixedTaskType', 'id job task machine start end')
 TaskType = collections.namedtuple('TaskType', 'start end interval')
 AssignedTaskType = collections.namedtuple('AssignedTaskType', 'machine start duration end')
 TaskSolution = collections.namedtuple('TaskSolution', 'task_id, start_value, selected, machine, duration')
@@ -102,7 +102,14 @@ class FlexibleJobShop:
         self.ctx = Context()
         self.ctx.configuration = deepcopy(configuration)
         self.ctx.jobs = deepcopy(jobs['jobs'])
-        self.ctx.fixed_tasks = [FixedTaskType(*i) for i in deepcopy(jobs.get('fixed_tasks', []))]
+        self.ctx.fixed_tasks = collections.defaultdict(list)
+        # Check fixed tasks id uniquity
+        fixed_tasks_ids = [i[0] for i in jobs.get('fixed_tasks', [])]
+        if len(fixed_tasks_ids) != len(set(fixed_tasks_ids)):
+            raise InvalidConfiguration('Fixed tasks ids are not unique')
+        for i in deepcopy(jobs.get('fixed_tasks', [])):
+            task = FixedTaskType(*i)
+            self.ctx.fixed_tasks[task.machine].append(task)
         self.ctx.resource_calendar_start = jobs.get('resource_calendar_start')
         self.ctx.resources = self.ctx.configuration['resources']
 
@@ -210,6 +217,23 @@ class FlexibleJobShop:
                             job.get('priority') or 1,
                             TaskSolution(task_id, start_value, selected, machine, duration)
                         )
+
+        for resource, fixed_tasks_periods in self.ctx.breaks_periods.items():
+            fixed_tasks_per_resource = self.ctx.fixed_tasks[resource]
+            for period_id, period_start, period_end in fixed_tasks_periods:
+                try:
+                    original_task = list(filter(lambda x: x.id == period_id, fixed_tasks_per_resource))[0]
+                except KeyError:
+                    _logger.error(
+                        f"Bad period id found {period_id}, which is supposed to be in the {fixed_tasks_per_resource}. Skipping it.")
+                    continue
+                else:
+                    solution[period_id, 0] = AssignedTaskType(
+                        machine=resource,
+                        start=period_start / self.ctx.tick,
+                        duration=(period_end - period_start) / self.ctx.tick,
+                        end=period_end / self.ctx.tick
+                    )
 
         _logger.info('Solve status: %s' % solver.StatusName(status))
         _logger.info('Optimal objective value: %i' % solver.ObjectiveValue())

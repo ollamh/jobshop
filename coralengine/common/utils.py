@@ -136,6 +136,7 @@ def get_resource_schedule(start_date, department, schedules, days=1, tick=None, 
         for brk in breaks:
             breaks_periods.append(
                 (
+                    brk.id,
                     convert_date_to_period(start_date, brk.start, tick=tick),
                     convert_date_to_period(start_date, brk.end, tick=tick)
                 )
@@ -187,10 +188,10 @@ def get_periods_without_breaks(periods: List[tuple], breaks: List[tuple]) -> Lis
     """
     Remove breaks from periods
     :param periods: List of tuples
-    :param breaks: List of tuples
+    :param breaks: List of tuples (id, start, end)
     :return: List of tuples
     """
-    breaks = sorted(breaks, key=lambda x: x[0])
+    breaks = sorted(breaks, key=lambda x: x[1])
     for break_period in breaks:
         remaining_periods = subtract_from_main_range(periods[-1], break_period)
         periods = remaining_periods or periods
@@ -241,13 +242,13 @@ def subtract_from_main_range(main_range, break_range):
         or break is inside main range
         or two intersections between those
     :param main_range: Tuple (start, end)
-    :param break_range: Tuple (start, end)
+    :param break_range: Tuple (id, start, end)
     :return: List of tuples containing intersection of a remaining ranges from subtraction
     """
     if not main_range:
         return []
     main_st, main_end = main_range
-    break_st, break_end = break_range
+    break_id, break_st, break_end = break_range
     # Main inside break -> no output
     if main_st >= break_st and main_end <= break_end:
         return []

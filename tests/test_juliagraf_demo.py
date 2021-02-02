@@ -5,7 +5,7 @@ from unittest import TestCase, skip
 import logging
 logging.basicConfig(level=logging.DEBUG)
 
-from coralengine.solvers.flexible_job_shop import FlexibleJobShop
+from coralengine.solvers.flexible_job_shop import FlexibleJobShop, AssignedTaskType, InvalidConfiguration
 
 from coralengine.common.utils import get_solution_by_resource
 from coralengine.common.plotter import ResourcePlotter
@@ -152,8 +152,8 @@ class JuliagrafDemoTest(TestCase):
         jobs = deepcopy(self.jobs)
         jobs.update({
             'fixed_tasks': [
-                (None, None, 'GF', datetime(2020, 5, 4, 11, 0, 0), datetime(2020, 5, 4, 13, 0, 0)),
-                (None, None, 'GF', datetime(2020, 5, 5, 9, 30, 0), datetime(2020, 5, 5, 13, 30, 0))
+                ('unique_id1', None, None, 'GF', datetime(2020, 5, 4, 11, 0, 0), datetime(2020, 5, 4, 13, 0, 0)),
+                ('unique_id2', None, None, 'GF', datetime(2020, 5, 5, 9, 30, 0), datetime(2020, 5, 5, 13, 30, 0))
             ],
             'jobs': [
                 {"tasks": [('GF', 3)], "priority": 1},  # 0
@@ -169,5 +169,35 @@ class JuliagrafDemoTest(TestCase):
         })
         fjs = FlexibleJobShop(configuration, jobs)
         fjs.run()
-        plotter = ResourcePlotter(fjs.solution)
-        plotter.plot()
+        # plotter = ResourcePlotter(fjs.solution)
+        # plotter.plot()
+        self.assertEqual(
+            AssignedTaskType(machine='GF', start=11.0, duration=2.0, end=13.0),
+            fjs.solution[('unique_id1', 0)]
+        )
+        self.assertEqual(
+            AssignedTaskType(machine='GF', start=34.0, duration=4.0, end=38.0),
+            fjs.solution[('unique_id2', 0)]
+        )
+
+    def test_invalid_fixed_tasks_ids(self):
+        jobs = deepcopy(self.jobs)
+        jobs.update({
+            'fixed_tasks': [
+                ('non_unique_id', None, None, 'GF', datetime(2020, 5, 4, 11, 0, 0), datetime(2020, 5, 4, 13, 0, 0)),
+                ('non_unique_id', None, None, 'GF', datetime(2020, 5, 5, 9, 30, 0), datetime(2020, 5, 5, 13, 30, 0))
+            ],
+            'jobs': [
+                {"tasks": [('GF', 3)], "priority": 1},  # 0
+                {"tasks": [('GF', 4)], "priority": 1},  # 1
+                {"tasks": [('GF', 4)], "priority": 1},  # 2
+            ],
+            'resource_calendar_start': datetime(2020, 5, 4)
+        })
+        configuration = deepcopy(self.configuration)
+        configuration.update({
+            'capacity': {},
+            'tick': 1
+        })
+        with self.assertRaises(InvalidConfiguration):
+            fjs = FlexibleJobShop(configuration, jobs)

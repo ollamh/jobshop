@@ -37,6 +37,7 @@ class Plugin(BasePlugin):
             self.ctx.resource_calendar_start or self.ctx.configuration['resource_calendar_start']
         ) or datetime.now()
         self.start_times = collections.defaultdict(list)
+        self.ctx.breaks_periods = collections.defaultdict(dict)
         # Global storage of variables.
         self.ctx.intervals_per_resources = collections.defaultdict(list)
         self.ctx.machine_presences = {}
@@ -62,7 +63,7 @@ class Plugin(BasePlugin):
             resource_hours[resource], _ = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
                 tick=self.ctx.tick, hours=self.horizon_per_resource[resource],
-                breaks=self.ctx.fixed_tasks
+                breaks=self.ctx.fixed_tasks[resource]
             )
 
         try:
@@ -76,10 +77,11 @@ class Plugin(BasePlugin):
         for resource in self._resource_calendar.keys():
             self.resource_availability_periods[resource], breaks_periods = get_resource_schedule(
                 self._start_date, resource, self._resource_calendar,
-                tick=self.ctx.tick, hours=self.horizon_per_resource[resource], breaks=self.ctx.fixed_tasks)
+                tick=self.ctx.tick, hours=self.horizon_per_resource[resource], breaks=self.ctx.fixed_tasks[resource])
             # Task can't start on the last period hour
             self.start_times[resource] = [(i[0], i[1] - 1) for i in self.resource_availability_periods[resource]]
             res = self._calculate_ranges(self.resource_availability_periods[resource], breaks=breaks_periods)
+            self.ctx.breaks_periods[resource] = breaks_periods
             self.resource_pacing_ranges[resource] = res['spacing_range']
             self.resource_non_pacing_ranges[resource] = res['non_pacing_range']
             self.range_count[resource] = res['range_count']
@@ -239,7 +241,7 @@ class Plugin(BasePlugin):
                     # Check if any of the is_intersected check function returns True.
                     # Means that we can't use this non-pacing range as a bridge between
                     # two pacing ranges
-                    not any(map(is_intersected_partial, breaks))
+                    not any(map(is_intersected_partial, [(br[1], br[2]) for br in breaks]))
                 )
                 previous_range = rang[1]
         non_pacing_range[range_id + 1] = (0, True)
