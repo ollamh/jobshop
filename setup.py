@@ -5,7 +5,7 @@ setup(
     name='coralengine',
     author='Andrey Sinitsyn, Fabio Missio',
     author_email='andrey.sinitsyn@cogitoweb.it, fabio.missio@cogitoweb.it',
-    version='0.3.0',
+    version='0.4.0',
     url='https://cogitoweb.it',
     packages=setuptools.find_packages(),
     install_requires=[
