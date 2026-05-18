@@ -11,7 +11,7 @@ setup(
     install_requires=[
         'ortools==7.4.7247',
         'sortedcontainers==2.1.0',
-        'numpy==1.18.2',
+        'numpy==1.22.0',
         'matplotlib==3.2.1'
     ],
     py_modules=['coralengine']
